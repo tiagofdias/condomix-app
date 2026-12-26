@@ -119,6 +119,10 @@ public class SecurityTests(App app)
     }
 
     [Fact]
+    public async Task A_missing_field_is_a_bad_request() =>
+        Assert.Equal(400, (int)(await app.CreateClient().PostAsJsonAsync("/api/auth/login", new { })).StatusCode);
+
+    [Fact]
     public async Task Another_site_cannot_send_changes()
     {
         var (client, _) = await app.NewCompany();

@@ -1,0 +1,58 @@
+# Condomix
+
+Condominium management for small administration companies and their owners. The app is in Portuguese (pt-PT).
+
+- **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, expenses, debts with the 90-day deadline, and yearly accounts.
+- **Owners**: what they owe, how to pay, their receipts and the building's accounts.
+- **Sign-in**: password or passkey.
+
+It is free to use and runs on free plans.
+
+## Run it
+
+With Docker: `docker compose up --build`, then open http://localhost:8080.
+
+Without Docker you need .NET 10, Node 22 and PostgreSQL 16 or later, with a `condomix` role (password `condomix`, allowed to create roles and databases) and a `condomix` database.
+
+```sh
+cd web && npm ci && npm run build && cd ..
+dotnet run --project src/Condomix.Api -- migrate sample   # creates the tables and the invented data
+dotnet run --project src/Condomix.Api                     # http://localhost:5080
+```
+
+The sample accounts are `admin@exemplo.pt` and `condomino@exemplo.pt`, both with the password `condomix-exemplo`. Never load the sample data on a public address.
+
+While working on the pages, run `npm run dev` in `web/` next to the API.
+
+## Test it
+
+```sh
+dotnet test                          # rules, API and data separation, on a temporary database
+cd web && npm run e2e                # the whole journey in a browser
+```
+
+## How it is built
+
+One .NET API serves the React app from the same address, with one PostgreSQL database.
+
+| Folder | What is there |
+| --- | --- |
+| `src/Condomix.Domain` | Pure rules: splitting money, quotas, payment order, tax number, IBAN, statement files |
+| `src/Condomix.Api` | `Auth`, `Buildings`, `Finance`, and `Data` with the tables and migrations |
+| `web` | The React app |
+| `tests` | Tests |
+
+Rules to keep:
+
+- **Companies never mix.** Each record has a `CompanyId`. The app filters by it, and PostgreSQL checks it again with row-level security. A new table needs its own rules in its migration; a test fails without them. The database address has to be direct, never a transaction pooler.
+- **Money records are only added.** Corrections are opposite records. The app's database role cannot change or delete them.
+- **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.
+- **A debt belongs to a person and a unit.** It stays with whoever owned the unit when the period began.
+
+## Put it online for free
+
+1. Create a project on [Neon](https://neon.com) in Frankfurt and copy the **.NET** connection string with connection pooling turned **off**.
+2. On [Render](https://render.com), create a Blueprint from this repository. Fill in the connection string and the address (`Passkeys__Domain`, for example `condomix.onrender.com`).
+3. In the GitHub repository settings, add the variable `APP_URL` (`https://…`) and the secret `JOB_KEY`, with the value Render created for `Jobs__Key`. GitHub then issues the monthly quotas.
+
+The free host sleeps after 15 minutes without visits, so the first visit takes up to a minute. Neon's free plan can only go back 6 hours, so set up a backup before using real data.

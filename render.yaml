@@ -1,0 +1,17 @@
+# Free hosting on Render. The database is a free Neon project, because Render's free database expires.
+services:
+  - type: web
+    name: condomix
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - { key: PORT, value: 8080 }
+      - { key: TrustProxy, value: true }
+      - { key: MigrateOnStart, value: true }
+      - { key: ConnectionStrings__Database, sync: false }
+      # The address people type, without https://. Passkeys stop working if it changes later.
+      - { key: Passkeys__Domain, sync: false }
+      - { key: Jobs__Key, generateValue: true }

@@ -5,11 +5,11 @@ public record AllocatedAmount(Guid ChargeId, decimal Amount);
 
 public static class PaymentAllocator
 {
-    /// <summary>Pays the oldest charges first. Whatever is left over stays as credit.</summary>
+    /// <summary>Pays the oldest charges first, and keeps the given order inside the same day. Whatever is left over stays as credit.</summary>
     public static IReadOnlyList<AllocatedAmount> OldestFirst(decimal amount, IEnumerable<OpenCharge> charges)
     {
         var result = new List<AllocatedAmount>();
-        foreach (var charge in charges.Where(c => c.Outstanding > 0).OrderBy(c => c.DueDate).ThenBy(c => c.ChargeId))
+        foreach (var charge in charges.Where(c => c.Outstanding > 0).OrderBy(c => c.DueDate))
         {
             if (amount <= 0) break;
             var part = Math.Min(amount, charge.Outstanding);

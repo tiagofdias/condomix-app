@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, day, methods, money, parseNumber, thisYear, today, type Account, type Payment, type YearAccounts } from '../api'
+import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi } from '../ui'
+import { YearPicker } from './buildings'
+
+export function YearTable({ path }: { path: string }) {
+  const accounts = useApi<YearAccounts>(path)
+  const rows: [string, (a: YearAccounts) => number][] = [
+    ['Quotas orçamentadas', a => a.budgetedQuotas], ['Quotas emitidas', a => a.chargedQuotas], ['Fundo de reserva emitido', a => a.chargedReserve], ['Quotas extra emitidas', a => a.chargedExtra],
+    ['Recebido dos condóminos', a => a.received], ['Despesas correntes', a => a.expenses], ['Despesas pagas pelo fundo de reserva', a => a.expensesFromReserve]]
+  return <Loaded query={accounts}>{a => <table className="sums"><tbody>{rows.map(([name, value]) => <tr key={name}><th scope="row">{name}</th><td className="number">{money(value(a))}</td></tr>)}</tbody>
+    <tfoot><tr><th scope="row">Saldo atual do fundo de reserva</th><td className="number">{money(a.reserveBalance)}</td></tr></tfoot></table>}</Loaded>
+}
+
+function Balance({ account }: { account: Account }) {
+  return account.dueNow > 0 ? <p className="balance owed"><strong>{money(account.dueNow)}</strong> por pagar</p>
+    : <p className="balance"><strong>Tudo pago</strong>{account.credit > 0 && ` e ${money(account.credit)} de crédito para as próximas quotas`}</p>
+}
+
+function Movements({ account, reverse }: { account: Account; reverse?: boolean }) {
+  const open = account.charges.filter(c => c.outstanding > 0).reverse()
+  return <>
+    <section><h3>Por pagar</h3><Table head={['Descrição', 'Vence em', ['Falta pagar', 'number']]} empty="Não há quotas por pagar.">
+      {open.map(c => <tr key={c.id}><td>{c.description}</td><td className={c.dueDate < today() ? 'alert' : ''}>{day(c.dueDate)}{c.dueDate < today() && <small>Em atraso</small>}</td><td className="number">{money(c.outstanding)}{c.paid > 0 && <small>de {money(c.amount)}</small>}</td></tr>)}</Table></section>
+    <section><h3>Pagamentos</h3><Table head={['Data', 'Recibo', 'Forma', ['Valor', 'number'], '']} empty="Ainda não há pagamentos.">
+      {account.payments.map(p => <tr key={p.id} className={p.cancelled || p.isReversal ? 'cancelled' : ''}><td>{day(p.date)}</td><td>{p.cancelled || p.isReversal ? p.receiptNumber : <Link to={`/recibo/${account.unitId}/${p.id}`} aria-label={`Ver recibo ${p.receiptNumber}`}>{p.receiptNumber}</Link>}</td><td>{p.isReversal ? 'Anulação' : methods[p.method]}{p.note && <small>{p.note}</small>}</td><td className="number">{money(p.amount)}</td>
+        <td className="end">{p.cancelled ? 'Anulado' : !p.isReversal && reverse && <Reverse payment={p} />}</td></tr>)}</Table></section>
+  </>
+}
+
+const Reverse = ({ payment }: { payment: Payment }) => <Dialog button="Anular" title={`Anular o recibo ${payment.receiptNumber}`}>{close =>
+  <Form submit="Anular pagamento" done={close} save={v => api(`/payments/${payment.id}/reverse`, { reason: v.text('reason') })}>
+    <p>As quotas que este pagamento cobria voltam a ficar por pagar. O registo original mantém-se.</p><Field label="Motivo" name="reason" required /></Form>}</Dialog>
+
+export function UnitPage() {
+  const { id = '' } = useParams()
+  const accounts = useApi<Account[]>(`/units/${id}/accounts`)
+  return <Loaded query={accounts}>{list => list.length === 0 ? <p className="empty">Esta fração ainda não tem proprietário. Defina-o na lista de frações do condomínio.</p> : <>
+    <Link to={`/condominios/${list[0].buildingId}`}>{list[0].buildingName}</Link>
+    <h1>{list[0].unitLabel}</h1>
+    {list.map(a => <article key={a.personId}><header className="title"><div><h2>{a.personName}{!a.currentOwner && ' (antigo proprietário)'}</h2><Balance account={a} /></div>
+      <Dialog button="Registar pagamento" title="Registar pagamento" className={a.currentOwner ? 'primary' : ''}>{close => <Form submit="Registar pagamento" done={close} save={v => api('/payments', { unitId: id, personId: a.personId, date: v.text('date'), amount: parseNumber(v.text('amount')), method: v.text('method'), note: v.text('note') })}>
+        <p>O valor paga primeiro as quotas mais antigas de {a.personName}.</p>
+        <div className="pair"><Amount label="Valor" name="amount" defaultValue={a.dueNow > 0 ? a.dueNow.toFixed(2).replace('.', ',') : ''} /><Field label="Data" name="date" type="date" max={today()} defaultValue={today()} required /></div>
+        <Select label="Forma de pagamento" name="method" options={Object.entries(methods)} /><Field label="Nota (opcional)" name="note" />
+      </Form>}</Dialog></header><Movements account={a} reverse /></article>)}</>}</Loaded>
+}
+
+export function MyAccounts() {
+  const accounts = useApi<Account[]>('/my/accounts')
+  const [year, setYear] = useState(thisYear())
+  return <Loaded query={accounts}>{list => {
+    const buildings = [...new Map(list.filter(a => a.currentOwner).map(a => [a.buildingId, a.buildingName]))]
+    return <><h1>As minhas frações</h1>
+      {list.length === 0 && <p className="empty">Ainda não há frações em seu nome. Contacte a administração.</p>}
+      {list.map(a => <article key={a.unitId}><header className="title"><div><h2>{a.unitLabel}, {a.buildingName}{!a.currentOwner && ' (vendida)'}</h2><Balance account={a} /></div></header>
+        {a.dueNow > 0 && <dl className="pay"><div><dt>IBAN</dt><dd>{a.iban.replace(/(.{4})/g, '$1 ').trim()}</dd></div><div><dt>Escreva na descrição da transferência</dt><dd>{a.paymentReference}</dd></div></dl>}
+        <Movements account={a} /></article>)}
+      {buildings.map(([id, name]) => <section key={id}><header><h2>Contas de {name}</h2><YearPicker year={year} set={setYear} /></header><YearTable path={`/my/buildings/${id}/accounts/${year}`} /></section>)}</>
+  }}</Loaded>
+}
+
+export function ReceiptPage({ source }: { source?: string }) {
+  const { unitId, paymentId } = useParams()
+  const accounts = useApi<Account[]>(source ?? `/units/${unitId}/accounts`)
+  return <Loaded query={accounts}>{list => {
+    const account = list.find(a => a.payments.some(p => p.id === paymentId))
+    const payment = account?.payments.find(p => p.id === paymentId)
+    if (!account || !payment) return <p className="empty">Este recibo não existe.</p>
+    return <><article className="receipt"><h1>Recibo n.º {payment.receiptNumber}</h1>{payment.cancelled && <p className="notice bad">Este recibo foi anulado.</p>}
+      <p><strong>{account.buildingName}</strong><br />NIF {account.buildingNif}</p>
+      <p>Recebemos de <strong>{account.personName}</strong>, relativo à fração {account.unitLabel}, a quantia de:</p><p className="amount">{money(payment.amount)}</p>
+      <p>Pago a {day(payment.date)} por {methods[payment.method].toLowerCase()}.</p><p className="quiet">A administração do condomínio</p></article>
+      <button className="primary noprint" onClick={() => print()}>Imprimir ou guardar em PDF</button></>
+  }}</Loaded>
+}

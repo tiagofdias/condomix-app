@@ -1,0 +1,39 @@
+import { useState } from 'react'
+import { api, type Person } from '../api'
+import { Dialog, Field, Form, InviteLink, Loaded, Table, useApi, useSave } from '../ui'
+
+export function PersonForm({ person, done }: { person?: Person; done: (saved: { id: string }) => void }) {
+  return <Form submit={person ? 'Guardar alterações' : 'Adicionar pessoa'} done={done} save={v =>
+    api<{ id: string }>(person ? `/people/${person.id}` : '/people', { name: v.text('name'), nif: v.text('nif'), email: v.text('email'), phone: v.text('phone') }, person ? 'PUT' : 'POST')}>
+    <Field label="Nome" name="name" defaultValue={person?.name} required />
+    <Field label="NIF (opcional)" name="nif" inputMode="numeric" maxLength={9} defaultValue={person?.nif ?? ''} />
+    <Field label="E-mail (opcional)" name="email" type="email" defaultValue={person?.email ?? ''} hint="Necessário para dar acesso à área do condómino." />
+    <Field label="Telefone (opcional)" name="phone" type="tel" defaultValue={person?.phone ?? ''} />
+  </Form>
+}
+
+export function PeoplePage() {
+  const people = useApi<Person[]>('/people')
+  const [search, setSearch] = useState('')
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  return <>
+    <header className="title"><h1>Pessoas</h1><Dialog button="Nova pessoa" title="Nova pessoa" className="primary">{close => <PersonForm done={close} />}</Dialog></header>
+    <Field label="Procurar por nome ou fração" type="search" value={search} onChange={e => setSearch(e.target.value)} />
+    <Loaded query={people}>{list => <Table head={['Nome', 'Frações', 'Contacto', 'Acesso', '']} empty="Ainda não há pessoas. Adicione os proprietários das frações.">
+      {list.filter(p => plain([p.name, ...p.units].join(' ')).includes(plain(search))).map(p => <tr key={p.id}>
+        <td>{p.name}</td><td>{p.units.map(u => <div key={u}>{u}</div>)}</td><td>{[p.email, p.phone].filter(Boolean).map(c => <div key={c}>{c}</div>)}</td>
+        <td>{p.hasAccount ? 'Ativo' : 'Sem conta'}</td>
+        <td className="end">{!p.hasAccount && p.email && <Dialog button="Convidar" title={`Convidar ${p.name}`}>{() => <Invite person={p} />}</Dialog>}
+          <Dialog button="Editar" title={p.name}>{close => <PersonForm person={p} done={close} />}</Dialog></td>
+      </tr>)}
+    </Table>}</Loaded>
+  </>
+}
+
+function Invite({ person }: { person: Person }) {
+  const invite = useSave(() => api<{ path: string }>(`/people/${person.id}/invite`, {}))
+  if (invite.data) return <InviteLink path={invite.data.path} />
+  return <div className="stack"><p>{person.name} vai ver as suas quotas, pagamentos e recibos, e as contas do condomínio.</p>
+    {invite.error && <p className="notice bad" role="alert">{invite.error.message}</p>}
+    <button className="primary" disabled={invite.isPending} onClick={() => invite.mutate(undefined)}>Criar convite</button></div>
+}

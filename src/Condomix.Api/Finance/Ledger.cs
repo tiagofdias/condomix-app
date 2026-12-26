@@ -164,13 +164,14 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
             .Where(p => p.Free > 0).OrderBy(p => p.Date).ThenBy(p => p.ReceiptNumber).ToListAsync();
         if (payments.Count == 0) return;
         var open = (await Charges(db.Charges.Where(c => c.UnitId == unitId)).ToListAsync()).Where(c => c.Outstanding > 0)
-            .ToDictionary(c => c.Id, c => (c.PersonId, Charge: new OpenCharge(c.Id, c.DueDate, c.Outstanding)));
+            .ToDictionary(c => c.Id, c => (c.PersonId, c.Kind, Charge: new OpenCharge(c.Id, c.DueDate, c.Outstanding)));
         foreach (var payment in payments)
-            foreach (var part in PaymentAllocator.OldestFirst(payment.Free, open.Values.Where(o => o.PersonId == payment.PersonId).Select(o => o.Charge)))
+            // On the same day the quota comes before the reserve fund.
+            foreach (var part in PaymentAllocator.OldestFirst(payment.Free, open.Values.Where(o => o.PersonId == payment.PersonId).OrderBy(o => o.Kind).Select(o => o.Charge)))
             {
                 db.Add(new Allocation { PaymentId = payment.Id, ChargeId = part.ChargeId, Amount = part.Amount });
-                var (person, charge) = open[part.ChargeId];
-                open[part.ChargeId] = (person, charge with { Outstanding = charge.Outstanding - part.Amount });
+                var (person, kind, charge) = open[part.ChargeId];
+                open[part.ChargeId] = (person, kind, charge with { Outstanding = charge.Outstanding - part.Amount });
             }
         await db.SaveChangesAsync();
     }

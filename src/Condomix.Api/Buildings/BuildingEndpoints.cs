@@ -12,7 +12,7 @@ public static class BuildingEndpoints
 {
     public record BuildingInput(string Name, string Address, string PostalCode, string City, string Nif, string Iban, int DueDay);
     public record UnitInput(string Label, UnitType Type, decimal Permilage);
-    public record PersonInput(string Name, string? Nif, string? Email, string? Phone);
+    public record PersonInput(string Name, string? Nif = null, string? Email = null, string? Phone = null);
     public record OwnerInput(Guid PersonId, DateOnly From);
 
     public static void MapBuildings(this IEndpointRouteBuilder app)

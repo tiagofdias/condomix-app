@@ -13,11 +13,11 @@ public static class FinanceEndpoints
 {
     public record BudgetInput(int Year, int FromMonth, decimal AnnualAmount, decimal ReservePercent);
     public record ExtraInput(string Description, decimal Amount, DateOnly DueDate);
-    public record PaymentInput(Guid UnitId, Guid? PersonId, DateOnly Date, decimal Amount, PaymentMethod Method, string? Note);
+    public record PaymentInput(Guid UnitId, DateOnly Date, decimal Amount, PaymentMethod Method, Guid? PersonId = null, string? Note = null);
     public record ReverseInput(string Reason);
     public record ExpenseInput(DateOnly Date, string Supplier, string Category, string Description, decimal Amount, bool PaidFromReserve);
     public record StatementInput(string Csv);
-    public record MatchInput(Guid UnitId, Guid? PersonId);
+    public record MatchInput(Guid UnitId, Guid? PersonId = null);
 
     public static void MapFinance(this IEndpointRouteBuilder app)
     {

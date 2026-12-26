@@ -11,7 +11,7 @@ public static class AuthEndpoints
     public record RegisterCompany(string CompanyName, string Nif, string FullName, string Email, string Password);
     public record Login(string Email, string Password);
     public record AcceptInvite(Guid UserId, string Token, string Password);
-    public record PasskeyCredential(string Credential, string? Name);
+    public record PasskeyCredential(string Credential, string? Name = null);
     public record InviteStaff(string FullName, string Email, UserRole Role);
     public record Me(Guid Id, string FullName, string Email, UserRole Role, string CompanyName);
 

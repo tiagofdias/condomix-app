@@ -14,6 +14,10 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 
+// A transaction pooler mixes sessions, and with them the companies.
+if (builder.Configuration.GetConnectionString("Database")?.Contains("-pooler.") == true)
+    throw new InvalidOperationException("Use the direct database address, without \"-pooler\".");
+
 services.AddSingleton(TimeProvider.System);
 services.AddSingleton<LisbonClock>();
 services.AddScoped<Tenant>();
@@ -62,7 +66,12 @@ services.AddRateLimiter(options =>
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "",
         _ => new() { PermitLimit = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
 });
-services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    // A missing field is a mistake in the request, not a null that breaks something later.
+    o.SerializerOptions.RespectNullableAnnotations = o.SerializerOptions.RespectRequiredConstructorParameters = true;
+});
 services.AddProblemDetails();
 services.AddHealthChecks();
 
