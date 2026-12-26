@@ -1,0 +1,80 @@
+using Condomix.Api.Buildings;
+using Condomix.Api.Finance;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Condomix.Api.Data;
+
+/// <summary>Invented data for demos. The names, tax numbers and accounts do not belong to anyone.</summary>
+public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Ledger ledger, LisbonClock clock)
+{
+    public const string AdminEmail = "admin@exemplo.pt", OwnerEmail = "condomino@exemplo.pt", Password = "condomix-exemplo";
+
+    public async Task Create()
+    {
+        if (await db.Users.AnyAsync(u => u.Email == AdminEmail)) return;
+        var company = new Company { Name = "Administração Exemplo", Nif = "500000000" };
+        tenant.CompanyId = company.Id;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            db.Add(company);
+            await db.SaveChangesAsync();
+            await AddUser(new AppUser { FullName = "Alice Exemplo", Email = AdminEmail, Role = UserRole.Admin });
+            await transaction.CommitAsync();
+        }
+
+        var year = clock.Today.Year;
+        string[] names = ["Bruno Teste", "Carla Teste", "Duarte Teste", "Elisa Teste", "Fábio Teste", "Graça Teste", "Hugo Teste", "Inês Teste"];
+        var people = names.Select(name => new Person { Name = name, Email = name == names[0] ? OwnerEmail : null }).ToList();
+        db.AddRange(people);
+        await db.SaveChangesAsync();
+        await AddUser(new AppUser { FullName = names[0], Email = OwnerEmail, Role = UserRole.Owner, PersonId = people[0].Id });
+
+        var tiles = await AddBuilding("Edifício dos Azulejos", "Rua Inventada 12", "Porto", 14_400m,
+            [("R/C Loja", UnitType.Shop, 160), ("1.º Esq", UnitType.Apartment, 145), ("1.º Dto", UnitType.Apartment, 145), ("2.º Esq", UnitType.Apartment, 145), ("2.º Dto", UnitType.Apartment, 145), ("3.º Esq", UnitType.Apartment, 130), ("3.º Dto", UnitType.Apartment, 130)], people, year);
+        await AddBuilding("Edifício do Jardim", "Largo Imaginário 3", "Coimbra", 7_200m,
+            [("R/C", UnitType.Apartment, 240), ("1.º", UnitType.Apartment, 260), ("2.º", UnitType.Apartment, 260), ("3.º", UnitType.Apartment, 240)], people.AsEnumerable().Reverse().ToList(), year);
+
+        db.AddRange(
+            new Expense { BuildingId = tiles.Id, Date = new DateOnly(year, 1, 5), Supplier = "Elevadores Exemplo", Category = "Manutenção", Description = "Contrato do elevador", Amount = 410m },
+            new Expense { BuildingId = tiles.Id, Date = new DateOnly(year, 1, 5), Supplier = "Limpezas Exemplo", Category = "Limpeza", Description = "Limpeza das escadas", Amount = 240m });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<Building> AddBuilding(string name, string address, string city, decimal budget, (string Label, UnitType Type, int Permilage)[] units, List<Person> people, int year)
+    {
+        var building = new Building { Name = name, Address = address, PostalCode = "0000-000", City = city, Nif = "900000007", Iban = "PT50000000000000000000000" };
+        // The zero account needs its own check digits to be a well-formed IBAN.
+        building.Iban = Enumerable.Range(2, 97).Select(i => $"PT{i:00}{new string('0', 21)}").First(Domain.Identifiers.IsValidIban);
+        db.Add(building);
+        var created = units.Select(u => new Unit { BuildingId = building.Id, Label = u.Label, Type = u.Type, Permilage = u.Permilage, PaymentReference = BuildingEndpoints.NewReference() }).ToList();
+        db.AddRange(created);
+        for (var i = 0; i < created.Count; i++) db.Add(new Ownership { UnitId = created[i].Id, PersonId = people[i].Id, From = new DateOnly(year - 3, 1, 1) });
+        await db.SaveChangesAsync();
+        await ledger.ApproveBudget(building, year, 1, budget, 10m);
+        await ledger.IssueQuotas(building);
+
+        // Unit by unit: how many of the issued months are left unpaid.
+        int[] behind = [0, 0, 5, 0, 1, 0, 2];
+        for (var i = 0; i < created.Count; i++)
+        {
+            var unitId = created[i].Id;
+            var months = (await db.Charges.Where(c => c.UnitId == unitId).ToListAsync()).GroupBy(c => c.Period).OrderBy(g => g.Key).ToList();
+            var paid = months.Take(Math.Max(0, months.Count - behind[i])).ToList();
+            foreach (var month in paid)
+            {
+                var date = month.First().DueDate < clock.Today ? month.First().DueDate : clock.Today;
+                await ledger.AddPayment(unitId, null, date, month.Sum(c => c.Amount), PaymentMethod.Transfer, null);
+            }
+            if (behind[i] == 2 && months.Count > paid.Count) await ledger.AddPayment(unitId, null, clock.Today, 50m, PaymentMethod.Cash, "Pagamento parcial");
+        }
+        return building;
+    }
+
+    private async Task AddUser(AppUser user)
+    {
+        (user.UserName, user.CompanyId) = (user.Email, tenant.CompanyId!.Value);
+        var result = await users.CreateAsync(user, Password);
+        if (!result.Succeeded) throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+}

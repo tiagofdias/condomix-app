@@ -1,0 +1,147 @@
+using System.Security.Cryptography;
+using Condomix.Api.Auth;
+using Condomix.Api.Data;
+using Condomix.Domain;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using static Condomix.Api.Auth.AuthEndpoints;
+
+namespace Condomix.Api.Buildings;
+
+public static class BuildingEndpoints
+{
+    public record BuildingInput(string Name, string Address, string PostalCode, string City, string Nif, string Iban, int DueDay);
+    public record UnitInput(string Label, UnitType Type, decimal Permilage);
+    public record PersonInput(string Name, string? Nif, string? Email, string? Phone);
+    public record OwnerInput(Guid PersonId, DateOnly From);
+
+    public static void MapBuildings(this IEndpointRouteBuilder app)
+    {
+        var buildings = app.MapGroup("/buildings").RequireAuthorization(Access.Staff);
+        buildings.MapGet("/", async (AppDb db) => await db.Buildings.OrderBy(b => b.Name).Select(b => new
+        {
+            b.Id, b.Name, b.Address, b.City,
+            units = db.Units.Count(u => u.BuildingId == b.Id),
+            permilage = db.Units.Where(u => u.BuildingId == b.Id).Sum(u => u.Permilage),
+        }).ToListAsync());
+        buildings.MapGet("/{id:guid}", async (Guid id, AppDb db) =>
+            await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is { } building ? Results.Ok(building) : Results.NotFound());
+        buildings.MapPost("/", async (BuildingInput body, AppDb db) =>
+        {
+            if (Check(body) is { } error) return Problem(error);
+            var building = new Building();
+            Apply(body, building);
+            db.Add(building);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/buildings/{building.Id}", building);
+        });
+        buildings.MapPut("/{id:guid}", async (Guid id, BuildingInput body, AppDb db) =>
+        {
+            if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } building) return Results.NotFound();
+            if (Check(body) is { } error) return Problem(error);
+            Apply(body, building);
+            await db.SaveChangesAsync();
+            return Results.Ok(building);
+        });
+
+        buildings.MapGet("/{id:guid}/units", async (Guid id, AppDb db) => await db.Units.Where(u => u.BuildingId == id).OrderBy(u => u.Label).Select(u => new
+        {
+            u.Id, u.Label, u.Type, u.Permilage, u.PaymentReference,
+            owner = db.Ownerships.Where(o => o.UnitId == u.Id && o.To == null)
+                .Join(db.People, o => o.PersonId, p => p.Id, (o, p) => new { p.Id, p.Name, o.From }).FirstOrDefault(),
+        }).ToListAsync());
+        buildings.MapPost("/{id:guid}/units", async (Guid id, UnitInput body, AppDb db) =>
+        {
+            if (!await db.Buildings.AnyAsync(b => b.Id == id)) return Results.NotFound();
+            if (await CheckUnit(db, id, null, body) is { } error) return Problem(error);
+            var unit = new Unit { BuildingId = id, Label = body.Label.Trim(), Type = body.Type, Permilage = body.Permilage, PaymentReference = NewReference() };
+            db.Add(unit);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/units/{unit.Id}", unit);
+        });
+
+        var units = app.MapGroup("/units").RequireAuthorization(Access.Staff);
+        units.MapPut("/{id:guid}", async (Guid id, UnitInput body, AppDb db) =>
+        {
+            if (await db.Units.SingleOrDefaultAsync(u => u.Id == id) is not { } unit) return Results.NotFound();
+            if (await CheckUnit(db, unit.BuildingId, id, body) is { } error) return Problem(error);
+            (unit.Label, unit.Type, unit.Permilage) = (body.Label.Trim(), body.Type, body.Permilage);
+            await db.SaveChangesAsync();
+            return Results.Ok(unit);
+        });
+        units.MapPost("/{id:guid}/owner", async (Guid id, OwnerInput body, AppDb db) =>
+        {
+            if (!await db.Units.AnyAsync(u => u.Id == id) || !await db.People.AnyAsync(p => p.Id == body.PersonId)) return Results.NotFound();
+            var current = await db.Ownerships.SingleOrDefaultAsync(o => o.UnitId == id && o.To == null);
+            if (current is not null)
+            {
+                if (current.PersonId == body.PersonId) return Problem("Esta pessoa já é proprietária da fração.");
+                if (body.From <= current.From) return Problem($"A data tem de ser posterior a {current.From:dd/MM/yyyy}, quando o proprietário atual comprou.");
+                if (await db.Charges.AnyAsync(c => c.UnitId == id && c.Period >= body.From && c.PersonId == current.PersonId))
+                    return Problem("Já existem quotas emitidas ao proprietário atual depois dessa data.");
+                current.To = body.From;
+            }
+            // Two steps, so the database never sees two current owners.
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.SaveChangesAsync();
+            db.Add(new Ownership { UnitId = id, PersonId = body.PersonId, From = body.From });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Results.NoContent();
+        });
+
+        var people = app.MapGroup("/people").RequireAuthorization(Access.Staff);
+        people.MapGet("/", async (AppDb db) => await db.People.OrderBy(p => p.Name).Select(p => new
+        {
+            p.Id, p.Name, p.Nif, p.Email, p.Phone,
+            units = db.Ownerships.Where(o => o.PersonId == p.Id && o.To == null)
+                .Join(db.Units, o => o.UnitId, u => u.Id, (o, u) => u)
+                .Join(db.Buildings, u => u.BuildingId, b => b.Id, (u, b) => b.Name + ", " + u.Label).ToList(),
+            hasAccount = db.Users.Any(u => u.PersonId == p.Id && u.PasswordHash != null),
+        }).ToListAsync());
+        people.MapPost("/", async (PersonInput body, AppDb db) => await SavePerson(new Person(), body, db));
+        people.MapPut("/{id:guid}", async (Guid id, PersonInput body, AppDb db) =>
+            await db.People.SingleOrDefaultAsync(p => p.Id == id) is { } person ? await SavePerson(person, body, db) : Results.NotFound());
+        people.MapPost("/{id:guid}/invite", async (Guid id, AppDb db, UserManager<AppUser> users) =>
+        {
+            if (await db.People.SingleOrDefaultAsync(p => p.Id == id) is not { } person) return Results.NotFound();
+            if (person.Email is null) return Problem("Adicione primeiro o e-mail desta pessoa.");
+            return await Invite(new AppUser { FullName = person.Name, Email = person.Email, Role = UserRole.Owner, PersonId = person.Id, CompanyId = person.CompanyId }, users, db);
+        });
+    }
+
+    private static async Task<IResult> SavePerson(Person person, PersonInput body, AppDb db)
+    {
+        if (string.IsNullOrWhiteSpace(body.Name)) return Problem("Preencha o nome.");
+        if (!string.IsNullOrWhiteSpace(body.Nif) && !Identifiers.IsValidNif(body.Nif.Trim())) return Problem("O NIF não é válido.");
+        (person.Name, person.Nif, person.Email, person.Phone) = (body.Name.Trim(), Clean(body.Nif), Clean(body.Email), Clean(body.Phone));
+        if (db.Entry(person).State == EntityState.Detached) db.Add(person);
+        await db.SaveChangesAsync();
+        return Results.Ok(person);
+    }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string? Check(BuildingInput b) =>
+        string.IsNullOrWhiteSpace(b.Name) ? "Preencha o nome do condomínio."
+        : !Identifiers.IsValidNif(b.Nif) ? "O NIF do condomínio não é válido."
+        : !Identifiers.IsValidIban(b.Iban) ? "O IBAN não é válido."
+        : b.DueDay is < 1 or > 28 ? "O dia de vencimento tem de estar entre 1 e 28." : null;
+
+    private static void Apply(BuildingInput from, Building to) =>
+        (to.Name, to.Address, to.PostalCode, to.City, to.Nif, to.Iban, to.DueDay) =
+        (from.Name.Trim(), from.Address.Trim(), from.PostalCode.Trim(), from.City.Trim(), from.Nif, Identifiers.NormalizeIban(from.Iban), from.DueDay);
+
+    private static async Task<string?> CheckUnit(AppDb db, Guid buildingId, Guid? unitId, UnitInput body)
+    {
+        if (string.IsNullOrWhiteSpace(body.Label)) return "Preencha a identificação da fração.";
+        if (body.Permilage <= 0 || decimal.Round(body.Permilage, 3) != body.Permilage) return "A permilagem tem de ser superior a zero, com até 3 casas decimais.";
+        var others = await db.Units.Where(u => u.BuildingId == buildingId && u.Id != unitId).Select(u => new { u.Label, u.Permilage }).ToListAsync();
+        if (others.Any(u => u.Label == body.Label.Trim())) return "Já existe uma fração com esta identificação.";
+        var free = Quotas.TotalPermilage - others.Sum(u => u.Permilage);
+        return body.Permilage > free ? $"Só restam {free:0.###} de permilagem neste condomínio." : null;
+    }
+
+    /// <summary>Short and without look-alike characters, because people copy it by hand.</summary>
+    public static string NewReference() => "CDX" + RandomNumberGenerator.GetString("ABCDEFGHJKMNPQRSTUVWXYZ23456789", 6);
+}

@@ -1,0 +1,166 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace Condomix.Api.Data;
+
+public enum UserRole { Admin, Staff, Owner }
+
+public class AppUser : IdentityUser<Guid>
+{
+    public Guid CompanyId { get; set; }
+    public string FullName { get; set; } = "";
+    public UserRole Role { get; set; }
+    /// <summary>Set only for owners: the person whose units this account may see.</summary>
+    public Guid? PersonId { get; set; }
+}
+
+/// <summary>Every business record belongs to one administration company.</summary>
+public abstract class CompanyRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid CompanyId { get; set; }
+}
+
+/// <summary>A financial record: it is added once and never changed or deleted.</summary>
+public interface IAppendOnly;
+
+public class Company
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public string Name { get; set; } = "";
+    public string Nif { get; set; } = "";
+    public int LastReceiptNumber { get; set; }
+}
+
+public class Building : CompanyRecord
+{
+    public string Name { get; set; } = "";
+    public string Address { get; set; } = "";
+    public string PostalCode { get; set; } = "";
+    public string City { get; set; } = "";
+    public string Nif { get; set; } = "";
+    public string Iban { get; set; } = "";
+    /// <summary>Day of the month when each quota is due.</summary>
+    public int DueDay { get; set; } = 8;
+}
+
+public enum UnitType { Apartment, Shop, Garage, Storage, Office, Other }
+
+public class Unit : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public string Label { get; set; } = "";
+    public UnitType Type { get; set; }
+    public decimal Permilage { get; set; }
+    /// <summary>What the owner writes in the bank transfer, so the payment can be recognised.</summary>
+    public string PaymentReference { get; set; } = "";
+}
+
+public class Person : CompanyRecord
+{
+    public string Name { get; set; } = "";
+    public string? Nif { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+}
+
+/// <summary>Who owned a unit, and when. To is the first day the person no longer owns it.</summary>
+public class Ownership : CompanyRecord
+{
+    public Guid UnitId { get; set; }
+    public Guid PersonId { get; set; }
+    public DateOnly From { get; set; }
+    public DateOnly? To { get; set; }
+}
+
+public class Budget : CompanyRecord, IAppendOnly
+{
+    public Guid BuildingId { get; set; }
+    public int Year { get; set; }
+    /// <summary>First month this budget applies to. A revision starts later in the same year.</summary>
+    public int FromMonth { get; set; } = 1;
+    /// <summary>Always the amount for twelve months, even when the budget starts mid-year.</summary>
+    public decimal AnnualAmount { get; set; }
+    public decimal ReservePercent { get; set; }
+    public DateTime ApprovedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>A copy of each unit's share on the day the budget was approved.</summary>
+public class BudgetShare : CompanyRecord, IAppendOnly
+{
+    public Guid BudgetId { get; set; }
+    public Guid UnitId { get; set; }
+    public decimal Permilage { get; set; }
+    public decimal AnnualQuota { get; set; }
+    public decimal AnnualReserve { get; set; }
+}
+
+public enum ChargeKind { Quota, Reserve, Extra }
+
+public class Charge : CompanyRecord, IAppendOnly
+{
+    public Guid UnitId { get; set; }
+    /// <summary>The owner on the first day of the period. The debt stays with this person after a sale.</summary>
+    public Guid PersonId { get; set; }
+    public Guid? BudgetId { get; set; }
+    public ChargeKind Kind { get; set; }
+    public DateOnly Period { get; set; }
+    public DateOnly DueDate { get; set; }
+    public decimal Amount { get; set; }
+    public string Description { get; set; } = "";
+}
+
+public enum PaymentMethod { Transfer, Cash, Cheque, DirectDebit }
+
+public class Payment : CompanyRecord, IAppendOnly
+{
+    public Guid UnitId { get; set; }
+    public Guid PersonId { get; set; }
+    public int ReceiptNumber { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>Negative only when this record cancels another payment.</summary>
+    public decimal Amount { get; set; }
+    public PaymentMethod Method { get; set; }
+    public string? Note { get; set; }
+    public Guid? ReversesPaymentId { get; set; }
+}
+
+public class Allocation : CompanyRecord, IAppendOnly
+{
+    public Guid PaymentId { get; set; }
+    public Guid ChargeId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public class Expense : CompanyRecord, IAppendOnly
+{
+    public Guid BuildingId { get; set; }
+    public DateOnly Date { get; set; }
+    public string Supplier { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal Amount { get; set; }
+    public bool PaidFromReserve { get; set; }
+    public Guid? ReversesExpenseId { get; set; }
+}
+
+public class BankTransaction : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public DateOnly Date { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Amount { get; set; }
+    /// <summary>Tells identical lines of one file apart, so importing the file again adds nothing.</summary>
+    public int Occurrence { get; set; }
+    public Guid? PaymentId { get; set; }
+    public bool Ignored { get; set; }
+}
+
+public class AuditEntry : CompanyRecord, IAppendOnly
+{
+    public Guid? UserId { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string Action { get; set; } = "";
+    public string Entity { get; set; } = "";
+    public Guid EntityId { get; set; }
+    public string Changes { get; set; } = "{}";
+}

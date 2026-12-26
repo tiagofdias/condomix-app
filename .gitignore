@@ -480,7 +480,3 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
-
-# Condomix
-src/Condomix.Api/wwwroot/
-web/playwright-report/

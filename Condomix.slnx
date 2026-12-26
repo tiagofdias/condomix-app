@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Condomix.Api/Condomix.Api.csproj" />
+    <Project Path="src/Condomix.Domain/Condomix.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Condomix.Tests/Condomix.Tests.csproj" />
+  </Folder>
+</Solution>

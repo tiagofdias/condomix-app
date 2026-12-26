@@ -1,0 +1,149 @@
+using System.Security.Claims;
+using Condomix.Api.Data;
+using Condomix.Domain;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Condomix.Api.Auth;
+
+public static class AuthEndpoints
+{
+    public record RegisterCompany(string CompanyName, string Nif, string FullName, string Email, string Password);
+    public record Login(string Email, string Password);
+    public record AcceptInvite(Guid UserId, string Token, string Password);
+    public record PasskeyCredential(string Credential, string? Name);
+    public record InviteStaff(string FullName, string Email, UserRole Role);
+    public record Me(Guid Id, string FullName, string Email, UserRole Role, string CompanyName);
+
+    public static void MapAuth(this IEndpointRouteBuilder app)
+    {
+        var open = app.MapGroup("/auth").AllowAnonymous().RequireRateLimiting("auth");
+        open.MapPost("/register", Register);
+        open.MapPost("/login", async (Login body, SignInManager<AppUser> signIn) =>
+        {
+            var result = await signIn.PasswordSignInAsync(body.Email.Trim(), body.Password, isPersistent: true, lockoutOnFailure: true);
+            return result.Succeeded ? Results.NoContent()
+                : Problem(result.IsLockedOut ? "Demasiadas tentativas. Tente novamente dentro de 15 minutos." : "O e-mail ou a palavra-passe não estão corretos.", 401);
+        });
+        open.MapPost("/accept-invite", async (AcceptInvite body, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        {
+            var user = await users.FindByIdAsync(body.UserId.ToString());
+            // Invites are only for accounts that never had a password.
+            if (user is null || user.PasswordHash is not null) return Problem("Este convite já não é válido. Peça um novo à administração.");
+            var result = await users.ResetPasswordAsync(user, body.Token, body.Password);
+            if (!result.Succeeded) return Problem(result);
+            await signIn.SignInAsync(user, isPersistent: true);
+            return Results.NoContent();
+        });
+        open.MapPost("/passkey/options", async (SignInManager<AppUser> signIn) =>
+            Results.Content(await signIn.MakePasskeyRequestOptionsAsync(null), "application/json"));
+        open.MapPost("/passkey/login", async (PasskeyCredential body, SignInManager<AppUser> signIn) =>
+        {
+            var result = await signIn.PasskeySignInAsync(body.Credential);
+            return result.Succeeded ? Results.NoContent() : Problem("Não foi possível entrar com esta chave de acesso.", 401);
+        });
+
+        var account = app.MapGroup("/account");
+        account.MapPost("/logout", async (SignInManager<AppUser> signIn) => { await signIn.SignOutAsync(); return Results.NoContent(); });
+        account.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDb db) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null) return Results.Unauthorized();
+            return Results.Ok(new Me(user.Id, user.FullName, user.Email!, user.Role, await db.Companies.Select(c => c.Name).SingleAsync()));
+        });
+        account.MapGet("/passkeys", async (ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var user = (await users.GetUserAsync(principal))!;
+            return (await users.GetPasskeysAsync(user)).Select(p => new { id = Convert.ToBase64String(p.CredentialId), p.Name, p.CreatedAt });
+        });
+        account.MapPost("/passkeys/options", async (ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        {
+            var user = (await users.GetUserAsync(principal))!;
+            var options = await signIn.MakePasskeyCreationOptionsAsync(new() { Id = user.Id.ToString(), Name = user.Email!, DisplayName = user.FullName });
+            return Results.Content(options, "application/json");
+        });
+        account.MapPost("/passkeys", async (PasskeyCredential body, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        {
+            var attestation = await signIn.PerformPasskeyAttestationAsync(body.Credential);
+            if (!attestation.Succeeded) return Problem("Não foi possível guardar a chave de acesso. Tente novamente.");
+            attestation.Passkey.Name = string.IsNullOrWhiteSpace(body.Name) ? "Chave de acesso" : body.Name.Trim();
+            var result = await users.AddOrUpdatePasskeyAsync((await users.GetUserAsync(principal))!, attestation.Passkey);
+            return result.Succeeded ? Results.NoContent() : Problem(result);
+        });
+        account.MapPost("/passkeys/remove", async (PasskeyCredential body, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var result = await users.RemovePasskeyAsync((await users.GetUserAsync(principal))!, Convert.FromBase64String(body.Credential));
+            return result.Succeeded ? Results.NoContent() : Problem(result);
+        });
+
+        var team = app.MapGroup("/team").RequireAuthorization(Access.Admin);
+        team.MapGet("/", async (Tenant tenant, AppDb db) => await db.Users
+            .Where(u => u.CompanyId == tenant.CompanyId && u.Role != UserRole.Owner).OrderBy(u => u.FullName)
+            .Select(u => new { u.Id, u.FullName, u.Email, u.Role, active = u.PasswordHash != null }).ToListAsync());
+        team.MapPost("/", async (InviteStaff body, Tenant tenant, UserManager<AppUser> users, AppDb db) =>
+        {
+            if (body.Role == UserRole.Owner) return Problem("Convide os condóminos a partir da ficha da pessoa.");
+            return await Invite(new AppUser { FullName = body.FullName, Email = body.Email, Role = body.Role, CompanyId = tenant.CompanyId!.Value }, users, db);
+        });
+    }
+
+    private static async Task<IResult> Register(RegisterCompany body, AppDb db, Tenant tenant, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    {
+        if (string.IsNullOrWhiteSpace(body.CompanyName) || string.IsNullOrWhiteSpace(body.FullName)) return Problem("Preencha o nome da empresa e o seu nome.");
+        if (!Identifiers.IsValidNif(body.Nif)) return Problem("O NIF da empresa não é válido.");
+        var company = new Company { Name = body.CompanyName.Trim(), Nif = body.Nif };
+        tenant.CompanyId = company.Id;
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        db.Companies.Add(company);
+        await db.SaveChangesAsync();
+        var user = new AppUser { UserName = body.Email.Trim(), Email = body.Email.Trim(), FullName = body.FullName.Trim(), Role = UserRole.Admin, CompanyId = company.Id };
+        var result = await users.CreateAsync(user, body.Password);
+        if (!result.Succeeded) return Problem(result);
+        await transaction.CommitAsync();
+        await signIn.SignInAsync(user, isPersistent: true);
+        return Results.NoContent();
+    }
+
+    /// <summary>Creates the account, or renews the link when it was never used. The link is shared by the administration.</summary>
+    public static async Task<IResult> Invite(AppUser invited, UserManager<AppUser> users, AppDb db)
+    {
+        invited.Email = invited.UserName = invited.Email?.Trim();
+        invited.FullName = invited.FullName.Trim();
+        if (string.IsNullOrEmpty(invited.Email) || invited.FullName == "") return Problem("Preencha o nome e o e-mail.");
+        // A person keeps one account, even if the email on their record changes later.
+        var user = invited.PersonId is { } person ? await db.Users.SingleOrDefaultAsync(u => u.PersonId == person) : null;
+        user ??= await users.FindByEmailAsync(invited.Email);
+        if (user is null)
+        {
+            var result = await users.CreateAsync(invited);
+            if (!result.Succeeded) return Problem(result);
+            user = invited;
+        }
+        else if (user.CompanyId != invited.CompanyId || user.PersonId != invited.PersonId || user.PasswordHash is not null)
+            return Problem("Já existe uma conta com este e-mail.");
+        else if (user.Email != invited.Email)
+        {
+            user.Email = user.UserName = invited.Email;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded) return Problem(result);
+        }
+        var token = await users.GeneratePasswordResetTokenAsync(user);
+        return Results.Ok(new { path = $"/convite?id={user.Id}&codigo={Uri.EscapeDataString(token)}" });
+    }
+
+    public static IResult Problem(string detail, int status = 400) => Results.Problem(detail, statusCode: status);
+    private static IResult Problem(IdentityResult result) => Problem(string.Join(" ", result.Errors.Select(e => e.Description)));
+}
+
+public class PortugueseErrors : IdentityErrorDescriber
+{
+    public override IdentityError PasswordTooShort(int length) => New(nameof(PasswordTooShort), $"A palavra-passe precisa de, pelo menos, {length} caracteres.");
+    public override IdentityError DuplicateEmail(string email) => New(nameof(DuplicateEmail), "Já existe uma conta com este e-mail.");
+    public override IdentityError InvalidEmail(string? email) => New(nameof(InvalidEmail), "O e-mail não é válido.");
+    public override IdentityError InvalidToken() => New(nameof(InvalidToken), "Este convite já não é válido. Peça um novo à administração.");
+    // The user name is the email, so its errors would only repeat the ones above.
+    public override IdentityError DuplicateUserName(string userName) => New(nameof(DuplicateUserName), "");
+    public override IdentityError InvalidUserName(string? userName) => New(nameof(InvalidUserName), "");
+    public override IdentityError DefaultError() => New(nameof(DefaultError), "Não foi possível concluir. Tente novamente.");
+    private static IdentityError New(string code, string text) => new() { Code = code, Description = text };
+}
