@@ -89,6 +89,12 @@ Rules to keep:
 - **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.
 - **A debt belongs to a person and a unit.** It stays with whoever owned the unit when the period began.
 
+## Show it as a public demo
+
+Set `Demo=true` and visitors can try the app without an account. Each one gets a separate company with the sample data and can switch between the management and an owner. The first visit of each day erases everything from the day before, so it refuses to start on a database that already has accounts.
+
+It runs on [Vercel](https://vercel.com) from the `Dockerfile`: import the repository with the **Container** preset, add a Neon database from **Storage**, and set `PORT=8080`, `TrustProxy=true`, `MigrateOnStart=true` and `Demo=true`. Vercel's free plan is for non-commercial use.
+
 ## Put it online for free
 
 1. Create a project on [Neon](https://neon.com) in Frankfurt and copy the **.NET** connection string with connection pooling turned **off**.

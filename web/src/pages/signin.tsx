@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { canUsePasskeys, signInWithPasskey } from '../passkeys'
-import { Brand, Field, Form, LanguageButton, Motif, useSave } from '../ui'
+import { Brand, Field, Form, LanguageButton, Loaded, Motif, useApi, useSave } from '../ui'
 import { t } from '../lang'
 
 function Welcome({ title, children }: { title: string; children: ReactNode }) {
@@ -18,7 +18,30 @@ function Welcome({ title, children }: { title: string; children: ReactNode }) {
   </div>
 }
 
+/** Without the demo, this only shows the form. */
 export function SignInPage() {
+  const demo = useApi<boolean>('/demo')
+  const [form, setForm] = useState(false)
+  // A failed check still leaves the usual way in.
+  if (form || demo.data === false || demo.error) return <SignInForm demo={demo.data === true} />
+  return <Loaded query={demo}>{() => <DemoStart signIn={() => setForm(true)} />}</Loaded>
+}
+
+function DemoStart({ signIn }: { signIn: () => void }) {
+  const start = useSave((asOwner: boolean) => api('/demo', { asOwner }))
+  return <Welcome title={t`Experimente o Condomix`}>
+    <p>{t`Recebe um exemplo só seu, com dois prédios e dados inventados. Pode mudar tudo: é apagado todas as noites.`}</p>
+    <p>{t`Não precisa de conta. Não escreva dados reais.`}</p>
+    <button className="primary" onClick={() => start.mutate(false)} disabled={start.isPending}>{t`Entrar como administração`}</button>
+    <button onClick={() => start.mutate(true)} disabled={start.isPending}>{t`Entrar como condómino`}</button>
+    {start.isPending && <p className="quiet" role="status">{t`A preparar o seu exemplo. Demora alguns segundos.`}</p>}
+    {start.error && <p className="notice bad" role="alert">{start.error.message}</p>}
+    <p className="quiet">{t`Lá dentro pode trocar entre os dois lados.`}</p>
+    <p><button className="linklike" onClick={signIn}>{t`Entrar com e-mail e palavra-passe`}</button></p>
+  </Welcome>
+}
+
+function SignInForm({ demo }: { demo: boolean }) {
   const passkey = useSave(signInWithPasskey)
   return <Welcome title={t`Entrar`}>
     <Form submit={t`Entrar`} save={v => api('/auth/login', { email: v.text('email'), password: v.text('password') })}>
@@ -28,7 +51,7 @@ export function SignInPage() {
     <p><Link to="/recuperar">{t`Esqueci-me da palavra-passe`}</Link></p>
     {canUsePasskeys && <button onClick={() => passkey.mutate(undefined)} disabled={passkey.isPending}>{t`Entrar com chave de acesso`}</button>}
     {passkey.error && <p className="notice bad" role="alert">{passkey.error.message}</p>}
-    <p>{t`Administra condomínios e ainda não tem conta? `}<Link to="/registar">{t`Registe a sua empresa`}</Link>{t`, é grátis.`}</p>
+    {!demo && <p>{t`Administra condomínios e ainda não tem conta? `}<Link to="/registar">{t`Registe a sua empresa`}</Link>{t`, é grátis.`}</p>}
     <p className="quiet">{t`É condómino? Peça um convite à sua administração.`}</p>
   </Welcome>
 }

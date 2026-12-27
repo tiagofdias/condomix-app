@@ -1,5 +1,5 @@
 import '@fontsource-variable/hanken-grotesk'
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation, useQueryClient } from '@tanstack/react-query'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router'
@@ -21,6 +21,16 @@ import { t } from './lang'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500) } } })
 
+function DemoBar({ me }: { me: Me }) {
+  // Not useSave: it would ask again for pages that the other account may not see.
+  const swap = useMutation({ mutationFn: () => api('/demo/switch', {}), onSuccess: () => location.assign('/') })
+  return <div className="demo noprint">
+    <p>{t`Esta é uma demonstração, com dados inventados. A cópia é só sua e é apagada todas as noites. Não escreva dados reais.`}</p>
+    <button onClick={() => swap.mutate()} disabled={swap.isPending}>{me.role === 'Owner' ? t`Ver como administração` : t`Ver como condómino`}</button>
+    {swap.error && <p role="alert">{swap.error.message}</p>}
+  </div>
+}
+
 function Shell({ me }: { me: Me }) {
   const queries = useQueryClient()
   const { pathname } = useLocation()
@@ -29,6 +39,7 @@ function Shell({ me }: { me: Me }) {
   useEffect(() => { document.getElementById('content')?.focus({ preventScroll: true }); if (!back) scrollTo(0, 0) }, [pathname.replace(/^(\/condominios\/[^/]+)\/[^/]+$/, '$1')])
   return <>
     <a className="skip" href="#content">{t`Saltar para o conteúdo`}</a>
+    {me.demo && <DemoBar me={me} />}
     <header className="top">
       <NavLink to="/" aria-label={t`Condomix, início`}><Brand /></NavLink>
       <nav aria-label={t`Principal`}>
