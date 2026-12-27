@@ -8,7 +8,12 @@ export const useApi = <T,>(path: string) => useQuery({ queryKey: [path], queryFn
 /** Runs a change and then refreshes everything on screen, since one payment can move many numbers. */
 export function useSave<T = unknown, R = unknown>(run: (input: T) => Promise<R>, done?: (result: R) => void) {
   const client = useQueryClient()
-  return useMutation({ mutationFn: run, onSuccess: async result => { await client.invalidateQueries(); done?.(result) } })
+  return useMutation({ mutationFn: run, onSuccess: async result => {
+    // A first load that started before the change would otherwise be kept, with the old numbers.
+    await client.cancelQueries()
+    await client.invalidateQueries()
+    done?.(result)
+  } })
 }
 
 export function Loaded<T>({ query, children }: { query: { data?: T; error: Error | null; refetch: () => unknown }; children: (data: T) => ReactNode }) {

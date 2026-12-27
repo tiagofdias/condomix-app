@@ -16,6 +16,8 @@ public record AnnualReport(int Year, bool Closed, IReadOnlyList<CashReport> Mone
 /// </summary>
 public class Accounting(AppDb db, AccountViews views)
 {
+    private static readonly string[] DayOrder = ["charge", "payment", "expense", "expensePayment", "manual"];
+
     public async Task<List<JournalEntry>> Journal(Guid buildingId, int untilYear)
     {
         var end = new DateOnly(untilYear + 1, 1, 1);
@@ -59,7 +61,8 @@ public class Accounting(AppDb db, AccountViews views)
         var ids = manual.Select(m => m.Id).ToList();
         var manualLines = (await db.ManualLines.Where(l => ids.Contains(l.ManualEntryId)).ToListAsync()).ToLookup(l => l.ManualEntryId);
         journal.AddRange(manual.Select(m => new JournalEntry(m.Date, "manual", m.Id, m.Description, manualLines[m.Id].OrderBy(l => l.Id).Select(l => new JournalLine(l.Account, l.Debit, l.Credit)).ToList())));
-        return journal.OrderBy(e => e.Date).ThenBy(e => e.Kind).ThenBy(e => e.Description).ThenBy(e => e.SourceId).ToList();
+        // On the same day money comes in before it goes out, so the running balance does not dip below zero for no reason.
+        return journal.OrderBy(e => e.Date).ThenBy(e => Array.IndexOf(DayOrder, e.Kind)).ThenBy(e => e.Description).ThenBy(e => e.SourceId).ToList();
     }
 
     public async Task<AnnualReport> Report(Guid buildingId, int year)
