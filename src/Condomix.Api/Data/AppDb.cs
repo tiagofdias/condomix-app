@@ -39,6 +39,11 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<LegalCase> LegalCases => Set<LegalCase>();
     public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<IncidentNote> IncidentNotes => Set<IncidentNote>();
+    public DbSet<MaintenanceTask> MaintenanceTasks => Set<MaintenanceTask>();
+    public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -110,6 +115,15 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<LegalCase, Person>(builder, c => new { c.CompanyId, c.PersonId });
         Link<CaseEvent, LegalCase>(builder, e => new { e.CompanyId, e.LegalCaseId });
         Link<Charge, Charge>(builder, c => new { c.CompanyId, c.ReversesChargeId });
+        Link<Incident, Building>(builder, i => new { i.CompanyId, i.BuildingId });
+        Link<Incident, Person>(builder, i => new { i.CompanyId, i.PersonId });
+        Link<Incident, Document>(builder, i => new { i.CompanyId, i.DocumentId });
+        Link<IncidentNote, Incident>(builder, n => new { n.CompanyId, n.IncidentId });
+        Link<MaintenanceTask, Building>(builder, t => new { t.CompanyId, t.BuildingId });
+        Link<MaintenanceTask, Supplier>(builder, t => new { t.CompanyId, t.SupplierId });
+        Link<MaintenanceRecord, MaintenanceTask>(builder, x => new { x.CompanyId, x.MaintenanceTaskId });
+        Link<MaintenanceRecord, Document>(builder, x => new { x.CompanyId, x.DocumentId });
+        Link<Announcement, Building>(builder, a => new { a.CompanyId, a.BuildingId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 

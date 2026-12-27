@@ -44,6 +44,11 @@ export type Work = { id: string; title: string; kind: WorkKind; fewerQuotesAllow
 export const caseKinds = { Court: 'Ação em tribunal', Injunction: 'Injunção', Arbitration: 'Arbitragem', Offence: 'Contraordenação', Administrative: 'Procedimento administrativo' }
 export type LegalCase = { id: string; building: string; kind: keyof typeof caseKinds; title: string; number: string | null; court: string | null; startedOn: string; closedOn: string | null; confidential: boolean; informedOn: string | null
   nextNotice: string | null; unitId: string | null; personId: string | null; events: { id: string; date: string; text: string }[] }
+export const incidentStates = { New: 'Por responder', InProgress: 'Em curso', Solved: 'Resolvida' }
+export type Incident = { id: string; building: string; person: string | null; title: string; description: string; status: keyof typeof incidentStates; reportedOn: string; solvedOn: string | null; documentId: string | null
+  notes: { id: string; date: string; text: string; fromStaff: boolean }[] }
+export type Maintenance = { id: string; title: string; supplierId: string | null; supplier: string | null; everyMonths: number; nextOn: string; stopped: boolean; daysLeft: number; records: { id: string; doneOn: string; note: string | null; documentId: string | null }[] }
+export type Announcement = { id: string; building: string; title: string; text: string; publishedOn: string; until: string | null }
 export type Majority = 'None' | 'Simple' | 'TwoThirds' | 'Innovation' | 'NoOpposition' | 'Unanimous'
 export type Choice = 'For' | 'Against' | 'Abstain'
 export type Presence = 'Absent' | 'Present' | 'Represented'

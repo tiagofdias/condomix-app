@@ -80,6 +80,15 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
             db.AddRange(injunction, new CaseEvent { LegalCaseId = injunction.Id, Date = injunction.StartedOn, Text = "Requerimento entregue." });
         }
 
+        var shop = await db.Units.Where(u => u.BuildingId == tiles.Id && u.Label == "R/C Loja").Join(db.Ownerships.Where(o => o.To == null), u => u.Id, o => o.UnitId, (u, o) => (Guid?)o.PersonId).FirstOrDefaultAsync();
+        var lamp = new Incident { BuildingId = tiles.Id, PersonId = shop, Title = "Porta da rua não fecha", Description = "A mola está partida e a porta fica aberta à noite.", ReportedOn = clock.Today.AddDays(-2) };
+        var leak = new Incident { BuildingId = tiles.Id, Title = "Infiltração na garagem", Status = IncidentStatus.InProgress, ReportedOn = clock.Today.AddDays(-20) };
+        var lift = new MaintenanceTask { BuildingId = tiles.Id, Title = "Revisão do elevador", SupplierId = suppliers[0].Id, EveryMonths = 1, NextOn = clock.Today.AddDays(6) };
+        db.AddRange(lamp, leak, new IncidentNote { IncidentId = leak.Id, Date = clock.Today.AddDays(-18), Text = "Pedimos orçamento para a reparação.", FromStaff = true },
+            lift, new MaintenanceRecord { MaintenanceTaskId = lift.Id, DoneOn = lift.NextOn.AddMonths(-1), Note = "Sem problemas" },
+            new MaintenanceTask { BuildingId = tiles.Id, Title = "Revisão dos extintores", EveryMonths = 12, NextOn = clock.Today.AddDays(140) },
+            new Announcement { BuildingId = tiles.Id, Title = "Limpeza das caleiras", Text = "Na próxima semana vamos limpar as caleiras.\nPor favor, feche as janelas do último andar.", PublishedOn = clock.Today.AddDays(-1), Until = clock.Today.AddDays(10) });
+
         // One owner is selling, and the policy is about to end.
         var selling = await db.Units.Where(u => u.BuildingId == tiles.Id).OrderBy(u => u.Label).FirstAsync();
         var seller = await db.Ownerships.SingleAsync(o => o.UnitId == selling.Id && o.To == null);

@@ -39,6 +39,7 @@ public static class DocumentEndpoints
         {
             if (await db.Documents.SingleOrDefaultAsync(d => d.Id == document && d.BuildingId == id) is not { } found) return Results.NotFound();
             if (await db.Quotes.AnyAsync(q => q.DocumentId == document)) return Problem("Este documento pertence a um orçamento. Apague primeiro o orçamento.");
+            if (await db.Incidents.AnyAsync(i => i.DocumentId == document) || await db.MaintenanceRecords.AnyAsync(x => x.DocumentId == document)) return Problem("Este documento pertence a uma ocorrência ou a uma manutenção e não pode ser apagado.");
             await using var transaction = await db.Database.BeginTransactionAsync();
             await db.DocumentFiles.Where(f => f.DocumentId == document).ExecuteDeleteAsync();
             db.Remove(found);

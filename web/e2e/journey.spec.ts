@@ -14,6 +14,11 @@ async function addPasskeyDevice(page: Page) {
   await client.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
 }
 
+async function open(page: Page, group: string, tab: string) {
+  await page.getByRole('navigation', { name: 'Áreas do condomínio' }).getByRole('link', { name: group }).click()
+  await page.getByRole('navigation', { name: 'Condomínio', exact: true }).getByRole('link', { name: tab, exact: true }).click()
+}
+
 test('a company sets up a building, collects quotas and invites an owner', async ({ page, browser }) => {
   test.setTimeout(120_000)
   const errors: string[] = []
@@ -60,30 +65,30 @@ test('a company sets up a building, collects quotas and invites an owner', async
     await expect(page.getByRole('cell', { name })).toBeVisible()
   }
 
-  await page.getByRole('link', { name: 'Contas', exact: true }).click()
+  await open(page, 'Dinheiro', 'Contas')
   await page.getByRole('button', { name: 'Aprovar orçamento' }).click()
   await dialog.getByLabel('Despesas previstas para 12 meses').fill('1.200,00')
   await dialog.getByRole('button', { name: 'Aprovar orçamento' }).click()
   await expect(page.getByRole('row', { name: /janeiro 1 200,00 €/ })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Quotas', exact: true }).click()
+  await open(page, 'Dinheiro', 'Quotas')
   await page.getByRole('button', { name: 'Emitir quotas em falta' }).click()
   await expect(page.getByRole('status')).toContainText('emitida')
 
   // One transfer arrives with the unit's reference: 40,05 of quota plus 4,01 of reserve.
-  await page.getByRole('link', { name: 'Frações', exact: true }).click()
+  await open(page, 'Prédio', 'Frações')
   const reference = await page.getByRole('row', { name: 'R/C' }).getByText(/^CDX/).innerText()
   const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date()).split('-').reverse().join('-')
-  await page.getByRole('link', { name: 'Banco' }).click()
+  await open(page, 'Dinheiro', 'Banco')
   await page.getByLabel('Importar extrato').setInputFiles({ name: 'extrato.csv', mimeType: 'text/csv', buffer: Buffer.from(`Data;Descrição;Valor\n${now};TRF ${reference};44,06\n${now};Eletricidade;-20,00\n`, 'latin1') })
   await expect(page.getByText('Reconhecida pela referência.')).toBeVisible()
   await page.getByRole('button', { name: 'Registar pagamento' }).click()
   await expect(page.getByText('Não há entradas por associar.')).toBeVisible()
-  await page.getByRole('link', { name: 'Quotas', exact: true }).click()
+  await open(page, 'Dinheiro', 'Quotas')
   await expect(page.getByRole('row', { name: 'R/C' }).getByText('Paga: 44,06 € de 44,06 €')).toHaveCount(1)
 
   // An invoice is entered, paid in full, and shows up in the books by itself.
-  await page.getByRole('link', { name: 'Despesas' }).click()
+  await open(page, 'Dinheiro', 'Despesas')
   await page.getByRole('button', { name: 'Nova despesa' }).click()
   await dialog.getByRole('button', { name: 'Adicionar fornecedor novo' }).click()
   await dialog.getByLabel('Nome').fill('Limpezas Teste')
@@ -97,7 +102,7 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await dialog.getByRole('button', { name: 'Registar pagamento' }).click()
   await expect(page.getByText('Não há faturas por pagar.')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Contabilidade' }).click()
+  await open(page, 'Dinheiro', 'Contabilidade')
   await page.getByRole('button', { name: 'Transferir entre contas' }).click()
   await dialog.getByLabel('Valor').fill('4,01')
   await dialog.getByRole('button', { name: 'Registar transferência' }).click()
@@ -180,7 +185,7 @@ test('a company sets up a building, collects quotas and invites an owner', async
   // Only the shared document reaches the owner.
   await page.goto('/condominios')
   await page.getByRole('link', { name: 'Edifício Teste' }).click()
-  await page.getByRole('link', { name: 'Documentos' }).click()
+  await open(page, 'Condóminos', 'Documentos')
   await page.getByRole('button', { name: 'Adicionar documento' }).click()
   await dialog.getByLabel('Ficheiro').setInputFiles({ name: 'regulamento.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') })
   await dialog.getByLabel('Título').fill('Regulamento de teste')
@@ -192,7 +197,7 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await phone.getByRole('link', { name: 'Regulamento de teste' }).click()
   expect((await download).suggestedFilename()).toBe('regulamento.pdf')
 
-  await page.getByRole('link', { name: 'Obras' }).click()
+  await open(page, 'Prédio', 'Obras')
   await page.getByRole('button', { name: 'Nova obra' }).click()
   await dialog.getByLabel('Que obra é').fill('Pintura')
   await dialog.getByRole('button', { name: 'Guardar obra' }).click()
@@ -202,7 +207,7 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await dialog.getByRole('button', { name: 'Guardar orçamento' }).click()
   await expect(page.getByText('Faltam 2 orçamentos de outras empresas.')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Processos' }).click()
+  await open(page, 'Condóminos', 'Processos')
   await page.getByRole('button', { name: 'Novo processo' }).click()
   await dialog.getByLabel('Assunto').fill('Infiltração na cave')
   await dialog.getByRole('button', { name: 'Guardar processo' }).click()
@@ -211,6 +216,20 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await expect(dialog.getByLabel('Texto do aviso')).toHaveValue(/Infiltração na cave/)
   await dialog.getByRole('button', { name: 'Registar aviso' }).click()
   await expect(page.getByText(/Próximo aviso até/)).toBeVisible()
+
+  await phone.getByRole('link', { name: 'Ocorrências' }).click()
+  await phone.getByRole('button', { name: 'Comunicar ocorrência' }).click()
+  await phone.getByLabel('O que se passa').fill('Luz fundida')
+  await phone.getByRole('dialog').getByRole('button', { name: 'Comunicar ocorrência' }).click()
+  await expect(phone.getByText('Por responder')).toBeVisible()
+  await open(page, 'Prédio', 'Ocorrências')
+  await page.getByRole('button', { name: 'Responder' }).click()
+  await dialog.getByLabel('Estado').selectOption('Solved')
+  await dialog.getByLabel('Resposta').fill('Lâmpada trocada.')
+  await dialog.getByRole('button', { name: 'Guardar resposta' }).click()
+  await expect(page.getByText('Lâmpada trocada.')).toBeVisible()
+  await phone.getByRole('link', { name: 'As minhas frações' }).click()
+  await phone.getByRole('link', { name: 'Ocorrências' }).click()
 
   // The staff see the owner's request and answer it.
   await page.goto('/condominios')

@@ -348,6 +348,60 @@ public class CaseEvent : CompanyRecord
     public string Text { get; set; } = "";
 }
 
+public enum IncidentStatus { New, InProgress, Solved }
+
+/// <summary>Something broken or wrong in the building, told by an owner or by the staff.</summary>
+public class Incident : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    /// <summary>The owner who told it. Empty when the staff found it.</summary>
+    public Guid? PersonId { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public IncidentStatus Status { get; set; }
+    public DateOnly ReportedOn { get; set; }
+    public DateOnly? SolvedOn { get; set; }
+    public Guid? DocumentId { get; set; }
+}
+
+public class IncidentNote : CompanyRecord
+{
+    public Guid IncidentId { get; set; }
+    public DateOnly Date { get; set; }
+    public string Text { get; set; } = "";
+    public bool FromStaff { get; set; }
+}
+
+/// <summary>Something that has to be done again and again, such as the lift inspection.</summary>
+public class MaintenanceTask : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public string Title { get; set; } = "";
+    public Guid? SupplierId { get; set; }
+    public int EveryMonths { get; set; }
+    public DateOnly NextOn { get; set; }
+    /// <summary>No longer needed. The history stays.</summary>
+    public bool Stopped { get; set; }
+}
+
+public class MaintenanceRecord : CompanyRecord
+{
+    public Guid MaintenanceTaskId { get; set; }
+    public DateOnly DoneOn { get; set; }
+    public string? Note { get; set; }
+    public Guid? DocumentId { get; set; }
+}
+
+/// <summary>A message to all owners of a building, on their first page.</summary>
+public class Announcement : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public string Title { get; set; } = "";
+    public string Text { get; set; } = "";
+    public DateOnly PublishedOn { get; set; }
+    public DateOnly? Until { get; set; }
+}
+
 public class BankTransaction : CompanyRecord
 {
     public Guid BuildingId { get; set; }

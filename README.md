@@ -8,6 +8,7 @@ Condominium management for small administration companies and their owners. The 
 - **Works**: quotes side by side, and the three that the law asks for before big works.
 - **Documents**: the building's archive, with a choice of what owners can see. Up to 10 MB a file.
 - **Late payments**: legal interest, penalties approved by the owners, and court processes with the notice owners must get every six months.
+- **Upkeep**: problems that owners report with a photo, regular maintenance with its next date, and announcements to the building.
 - **Accounting**: journal, account statements, trial balance, closing a year, and the annual report for the assembly.
 - **Meetings**: notice with proxy form and legal deadlines, attendance, votes by permilage with the majority each point needs, minutes ready to sign, and answers from absent owners.
 - **Owners**: what they owe, how to pay, their receipts and the building's accounts.
