@@ -18,7 +18,7 @@ public class Demo(IConfiguration config, LisbonClock clock)
 
     public bool Enabled { get; } = config.GetValue<bool>("Demo");
 
-    public record Start(bool AsOwner);
+    public record Start(string Key, bool AsOwner);
 
     /// <summary>The other account of the same visitor: the management for the owner, and the owner for the management.</summary>
     public string? OtherAccount(string email) => !Enabled ? null
@@ -85,13 +85,20 @@ public class Demo(IConfiguration config, LisbonClock clock)
     {
         api.MapGet("/demo", () => Enabled).AllowAnonymous();
         if (!Enabled) return;
-        api.MapPost("/demo", async (Start body, AppDb db, SampleData sample, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        // Takes seconds, so the page asks for it while the visitor is still reading.
+        api.MapPost("/demo/prepare", async (AppDb db, SampleData sample) =>
         {
             if (await db.Users.Select(u => u.CompanyId).Distinct().CountAsync() >= CompaniesPerDay)
                 return AuthEndpoints.Problem("A demonstração já recebeu demasiadas visitas hoje. Volte amanhã.", "The demo has had too many visits today. Come back tomorrow.", 503);
             var key = Guid.NewGuid().ToString("N")[..12];
             await sample.Create(key);
-            await signIn.SignInAsync((await users.FindByEmailAsync(SampleData.Email(body.AsOwner ? SampleData.Owner : SampleData.Admin, key)))!, isPersistent: true);
+            return Results.Ok(new { key });
+        }).AllowAnonymous().RequireRateLimiting("auth");
+        api.MapPost("/demo", async (Start body, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        {
+            // The key opens only the invented accounts of one copy. A copy from another day is gone.
+            if (await users.FindByEmailAsync(SampleData.Email(body.AsOwner ? SampleData.Owner : SampleData.Admin, body.Key)) is not { } user) return Results.NotFound();
+            await signIn.SignInAsync(user, isPersistent: true);
             return Results.NoContent();
         }).AllowAnonymous().RequireRateLimiting("auth");
         api.MapPost("/demo/switch", async (ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>

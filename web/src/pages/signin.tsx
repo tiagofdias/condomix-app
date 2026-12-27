@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { api } from '../api'
+import { api, ApiError } from '../api'
 import { canUsePasskeys, signInWithPasskey } from '../passkeys'
 import { Brand, Field, Form, LanguageButton, Loaded, Motif, useApi, useSave } from '../ui'
-import { t } from '../lang'
+import { lang, t } from '../lang'
 
 function Welcome({ title, children }: { title: string; children: ReactNode }) {
   return <div className="welcome">
@@ -27,8 +27,30 @@ export function SignInPage() {
   return <Loaded query={demo}>{() => <DemoStart signIn={() => setForm(true)} />}</Loaded>
 }
 
+/** Making the copy takes seconds. Refreshing the page keeps the one it already has. */
+async function prepareDemo() {
+  const name = `demo-${lang}`
+  const saved = sessionStorage.getItem(name)
+  if (saved) return saved
+  const { key } = await api<{ key: string }>('/demo/prepare', {})
+  sessionStorage.setItem(name, key)
+  return key
+}
+
 function DemoStart({ signIn }: { signIn: () => void }) {
-  const start = useSave((asOwner: boolean) => api('/demo', { asOwner }))
+  // It starts while the visitor is still reading.
+  const copy = useRef<Promise<string>>(null)
+  useEffect(() => { copy.current ??= prepareDemo(); copy.current.catch(() => { copy.current = null }) }, [])
+  const start = useSave(async (asOwner: boolean) => {
+    const enter = async () => api('/demo', { key: await (copy.current ?? prepareDemo()), asOwner })
+    try { await enter() } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error
+      // Erased since then.
+      sessionStorage.removeItem(`demo-${lang}`)
+      copy.current = null
+      await enter()
+    }
+  })
   return <Welcome title={t`Experimente o Condomix`}>
     <p>{t`Recebe um exemplo só seu, com dois prédios e dados inventados. Pode mudar tudo: é apagado todas as noites.`}</p>
     <p>{t`Não precisa de conta. Não escreva dados reais.`}</p>

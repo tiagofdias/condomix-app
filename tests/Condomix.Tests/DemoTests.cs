@@ -22,7 +22,7 @@ public class DemoTests(DemoApp app) : IClassFixture<DemoApp>
     {
         var client = app.CreateClient();
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(language));
-        await client.Post("/demo", new { asOwner });
+        await client.Post("/demo", new { key = (await client.Post("/demo/prepare")).Text("key"), asOwner });
         return client;
     }
 
@@ -66,8 +66,9 @@ public class DemoTests(DemoApp app) : IClassFixture<DemoApp>
         var client = await Visit();
         app.Today.Date = app.Today.Date.AddDays(1);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/account/me")).StatusCode);
+        await client.Refused("/demo", new { key = "000000000000", asOwner = false }, 404);
         // The browser still has the old session, and can start again with it.
-        await client.Post("/demo", new { asOwner = false });
+        await client.Post("/demo", new { key = (await client.Post("/demo/prepare")).Text("key"), asOwner = false });
         Assert.Equal(2, (await client.Get("/buildings")).GetArrayLength());
     }
 }
@@ -81,8 +82,8 @@ public class NoDemoTests(App app)
         var (client, _) = await app.NewCompany();
         Assert.False((await client.Get("/demo")).GetBoolean());
         Assert.False((await client.Get("/account/me")).GetProperty("demo").GetBoolean());
-        foreach (var path in new[] { "/api/demo", "/api/demo/switch" })
-            Assert.Contains((await client.PostAsJsonAsync(path, new { asOwner = false })).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        foreach (var path in new[] { "/api/demo", "/api/demo/prepare", "/api/demo/switch" })
+            Assert.Contains((await client.PostAsJsonAsync(path, new { key = "a", asOwner = false })).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
     }
 
     [Fact]

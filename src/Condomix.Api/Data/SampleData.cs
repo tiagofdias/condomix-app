@@ -46,6 +46,7 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
         for (var month = new DateOnly(year, 1, 5); month <= clock.Today && month.Year == year; month = month.AddMonths(1))
         {
             // The newest invoice of each supplier is still waiting to be paid.
+            db.ChangeTracker.Clear();
             MoneyAccount? paid = month.AddMonths(1) <= clock.Today ? MoneyAccount.Bank : null;
             await Expense(0, "6226", Say("Manutenção do elevador", "Lift maintenance"), 410m);
             await Expense(1, "6267", Say("Limpeza das escadas", "Cleaning the stairs"), 240m);
@@ -124,6 +125,8 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
             var paid = months.Take(Math.Max(0, months.Count - behind[i])).ToList();
             foreach (var month in paid)
             {
+                // Each save looks at everything still in memory, so finished records would make the next ones slower.
+                db.ChangeTracker.Clear();
                 var date = month.First().DueDate < clock.Today ? month.First().DueDate : clock.Today;
                 await ledger.AddPayment(unitId, null, date, month.Sum(c => c.Amount), PaymentMethod.Transfer, null);
             }
