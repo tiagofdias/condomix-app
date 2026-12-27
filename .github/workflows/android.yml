@@ -73,10 +73,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-test, path: "mobile/e2e/result\nserver.log" }
-      - name: Show the pictures
-        if: always()
-        working-directory: mobile/e2e/result
-        run: |
-          sudo apt-get install -y -qq imagemagick > /dev/null
-          grep -E "ReactNativeJS|AndroidRuntime|FATAL|PrintManager|PrintSpooler" logcat.txt | tail -60
-          for f in $(find . -name '*.png' | sort); do convert "$f" -resize 400x -quality 45 s.jpg; echo "PICTURE $f $(base64 -w0 s.jpg)"; done
