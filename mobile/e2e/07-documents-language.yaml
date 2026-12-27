@@ -4,7 +4,7 @@ appId: pt.condomix.app
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
 - waitForAnimationToEnd
-- tapOn: Documents
+- tapOn: { text: Documents, retryTapIfNoChange: true }
 - extendedWaitUntil: { visible: Collection of overdue fees, timeout: 30000 }
 - takeScreenshot: 12-documents
 # Another app of the phone shows the file.
@@ -14,7 +14,7 @@ appId: pt.condomix.app
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
 - waitForAnimationToEnd
-- tapOn: Account
+- tapOn: { text: Account, retryTapIfNoChange: true }
 - takeScreenshot: 13-account
 - scrollUntilVisible: { element: Mudar para português }
 - tapOn: Mudar para português

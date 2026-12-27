@@ -4,7 +4,7 @@ appId: pt.condomix.app
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
 - waitForAnimationToEnd
-- tapOn: Meetings
+- tapOn: { text: Meetings, retryTapIfNoChange: true }
 - extendedWaitUntil: { visible: ".*20:30", timeout: 30000 }
 - tapOn: ".*20:30"
 - extendedWaitUntil: { visible: "1. Approval of last year's accounts", timeout: 30000 }

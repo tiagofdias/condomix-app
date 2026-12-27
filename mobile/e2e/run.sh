@@ -14,6 +14,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 # The phone has just started, and a message about its own apps would cover ours.
 adb shell settings put global hide_error_dialogs 1
 adb logcat -c
+# A tap in the moment the app opens can get lost, so the first tap of each flow repeats if nothing changed.
 # The first contact with a phone that has just started can fail.
 maestro hierarchy > /dev/null 2>&1 || sleep 10
 for f in 0*.yaml; do flow "${f%.yaml}"; done
