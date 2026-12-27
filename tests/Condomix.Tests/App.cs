@@ -20,6 +20,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string ConnectionString => $"{DatabaseServer};Database={name}";
     public Today Today { get; } = new();
+    public Outbox Outbox { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,7 +28,14 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
         builder.UseSetting("Jobs:Key", JobKey);
         builder.UseSetting("RateLimit:AuthPerMinute", "100000");
-        builder.ConfigureTestServices(s => s.AddSingleton(new LisbonClock(Today)));
+        builder.UseSetting("Email:Key", "test-key");
+        builder.UseSetting("Email:From", "envio@exemplo.pt");
+        builder.UseSetting("AppUrl", "https://condomix.example/");
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton(new LisbonClock(Today));
+            s.AddHttpClient("email").ConfigurePrimaryHttpMessageHandler(() => Outbox);
+        });
     }
 
     public async Task InitializeAsync() => await OnServer($"CREATE DATABASE {name}");
@@ -60,6 +68,33 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         var digits = $"5{number:0000000}";
         var rest = digits.Select((c, i) => (c - '0') * (9 - i)).Sum() % 11;
         return digits + (rest < 2 ? 0 : 11 - rest);
+    }
+}
+
+/// <summary>Stands in for the email service. It refuses addresses that start with "recusa".</summary>
+public class Outbox : HttpMessageHandler
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string To, JsonElement Message)> sent = new();
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        Assert.Equal("test-key", request.Headers.GetValues("api-key").Single());
+        var message = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+        var to = message.GetProperty("to")[0].Text("email");
+        if (to.StartsWith("recusa")) return new(System.Net.HttpStatusCode.BadRequest);
+        sent.Enqueue((to, message));
+        return new(System.Net.HttpStatusCode.Created);
+    }
+
+    // The factory drops handlers after a while; this one stays for the whole run.
+    protected override void Dispose(bool disposing) { }
+
+    public List<JsonElement> To(string email) => sent.Where(m => m.To == email).Select(m => m.Message).ToList();
+    public async Task<JsonElement> Wait(string email, string subject)
+    {
+        for (var i = 0; i < 100; i++, await Task.Delay(50))
+            if (To(email).LastOrDefault(m => m.Text("subject").Contains(subject)) is { ValueKind: JsonValueKind.Object } message) return message;
+        throw new Xunit.Sdk.XunitException($"No email to {email} about {subject}.");
     }
 }
 

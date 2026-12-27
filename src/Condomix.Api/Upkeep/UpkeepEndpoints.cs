@@ -16,7 +16,7 @@ public static class UpkeepEndpoints
     public record AnswerInput(IncidentStatus Status, string? Text = null);
     public record NoteInput(string Text);
     public record TaskInput(string Title, int EveryMonths, DateOnly NextOn, bool Stopped = false, Guid? SupplierId = null);
-    public record AnnouncementInput(string Title, string Text, DateOnly? Until = null);
+    public record AnnouncementInput(string Title, string Text, DateOnly? Until = null, bool Email = false);
 
     public static void Map(RouteGroupBuilder building)
     {
@@ -73,13 +73,21 @@ public static class UpkeepEndpoints
         });
 
         building.MapGet("/announcements", (Guid id, AppDb db) => Announcements(db, db.Announcements.Where(a => a.BuildingId == id)));
-        building.MapPost("/announcements", async (Guid id, AnnouncementInput body, AppDb db, LisbonClock clock) =>
+        building.MapPost("/announcements", async (Guid id, AnnouncementInput body, ClaimsPrincipal user, AppDb db, LisbonClock clock, CompanyMail mail) =>
         {
             if (string.IsNullOrWhiteSpace(body.Title) || string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva o título e o texto do aviso.");
             if (body.Until < clock.Today) return Problem("A data final não pode ser no passado.");
             db.Add(new Announcement { BuildingId = id, Title = body.Title.Trim(), Text = body.Text.Trim(), PublishedOn = clock.Today, Until = body.Until });
+            if (!body.Email) { await db.SaveChangesAsync(); return Results.Ok(new { emailed = 0, failed = Array.Empty<string>() }); }
+            var building = await db.Buildings.SingleAsync(b => b.Id == id);
+            var people = (await db.People.Where(p => p.Email != null && db.Ownerships.Any(o => o.PersonId == p.Id && o.To == null && db.Units.Any(u => u.Id == o.UnitId && u.BuildingId == id)))
+                .Select(p => new Recipient(p.Email!, p.Name)).ToListAsync()).DistinctBy(p => p.Email.ToLowerInvariant()).ToList();
+            await using var transaction = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
-            return Results.NoContent();
+            // Over the daily limit nothing is sent, and nothing is published either.
+            var failed = await mail.Send(people, $"{building.Name}: {body.Title.Trim()}", $"{body.Text.Trim()}\n\n{building.Name}\n{mail.Link("/")}", user.UserId());
+            await transaction.CommitAsync();
+            return Results.Ok(new { emailed = people.Count - failed.Count, failed = failed.Select(p => p.Name) });
         });
         building.MapPost("/announcements/{announcement:guid}/remove", async (Guid id, Guid announcement, AppDb db) =>
         {

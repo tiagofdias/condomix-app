@@ -30,6 +30,9 @@ public class Company
     public string Name { get; set; } = "";
     public string Nif { get; set; } = "";
     public int LastReceiptNumber { get; set; }
+    /// <summary>Emails sent on the day EmailsOn, for the daily limit.</summary>
+    public int EmailsSent { get; set; }
+    public DateOnly? EmailsOn { get; set; }
 }
 
 public class Building : CompanyRecord
@@ -242,6 +245,15 @@ public class Attendance : CompanyRecord
     public string? Representative { get; set; }
     /// <summary>The day an absent owner received the decisions.</summary>
     public DateOnly? InformedOn { get; set; }
+}
+
+/// <summary>A notice that went by email, only to owners who asked for it in an earlier meeting (Civil Code, art. 1432). They have to confirm it.</summary>
+public class NoticeDelivery : CompanyRecord
+{
+    public Guid AssemblyId { get; set; }
+    public Guid PersonId { get; set; }
+    public DateOnly SentOn { get; set; }
+    public DateOnly? ConfirmedOn { get; set; }
 }
 
 public class Vote : CompanyRecord

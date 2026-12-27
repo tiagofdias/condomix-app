@@ -5,3 +5,4 @@
 .git
 **/test-results
 copias
+.env

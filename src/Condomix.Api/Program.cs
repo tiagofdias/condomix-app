@@ -30,6 +30,10 @@ services.AddScoped<AccountViews>();
 services.AddScoped<Accounting>();
 services.AddScoped<Condomix.Api.Compliance.Statements>();
 services.AddScoped<SampleData>();
+services.AddMemoryCache();
+services.AddHttpClient("email", c => c.Timeout = TimeSpan.FromSeconds(15));
+services.AddSingleton<Mailer>();
+services.AddScoped<CompanyMail>();
 services.AddDataProtection().SetApplicationName("Condomix").PersistKeysToDbContext<AppDb>();
 
 services.AddIdentityCore<AppUser>(options =>
@@ -42,6 +46,7 @@ services.AddIdentityCore<AppUser>(options =>
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddEntityFrameworkStores<AppDb>().AddSignInManager().AddDefaultTokenProviders()
+    .AddTokenProvider<PasswordLinks>(PasswordLinks.Provider)
     .AddClaimsPrincipalFactory<ClaimsFactory>().AddErrorDescriber<PortugueseErrors>();
 services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(7));
 if (builder.Configuration["Passkeys:Domain"] is { Length: > 0 } domain)
@@ -135,6 +140,15 @@ app.MapFallbackToFile("index.html").AllowAnonymous();
 if (args.Contains("migrate") || app.Configuration.GetValue<bool>("MigrateOnStart")) await Migrate(app.Services);
 if (args.Contains("sample")) await using (var scope = app.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<SampleData>().Create();
 if (args.Contains("migrate") || args.Contains("sample")) return;
+// For an administrator who forgot the password and has nobody else to ask.
+if (args is ["password-link", var forgotten])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    var user = await users.FindByEmailAsync(forgotten);
+    Console.WriteLine(user?.PasswordHash is null ? "No account with this email." : "Open the address of the app followed by: " + await PasswordLinks.Create(users, user));
+    return;
+}
 app.Run();
 
 static async Task Migrate(IServiceProvider services)

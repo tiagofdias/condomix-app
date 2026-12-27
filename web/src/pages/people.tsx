@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { api, type Person } from '../api'
-import { Dialog, Field, Form, InviteLink, Loaded, Table, useApi, useSave } from '../ui'
+import { api, type Link, type Person } from '../api'
+import { Dialog, Field, Form, InviteLink, Loaded, PasswordLink, Table, useApi, useSave } from '../ui'
 
 export function PersonForm({ person, done }: { person?: Person; done: (saved: { id: string }) => void }) {
   return <Form submit={person ? 'Guardar alterações' : 'Adicionar pessoa'} done={done} save={v =>
@@ -24,6 +24,7 @@ export function PeoplePage() {
         <td>{p.name}</td><td>{p.units.map(u => <div key={u}>{u}</div>)}</td><td>{[p.email, p.phone].filter(Boolean).map(c => <div key={c}>{c}</div>)}</td>
         <td>{p.hasAccount ? 'Ativo' : 'Sem conta'}</td>
         <td className="end">{!p.hasAccount && p.email && <Dialog button="Convidar" title={`Convidar ${p.name}`}>{() => <Invite person={p} />}</Dialog>}
+          {p.hasAccount && <Dialog button="Nova palavra-passe" title={`Nova palavra-passe para ${p.name}`}>{() => <PasswordLink path={`/people/${p.id}/password-link`} name={p.name} />}</Dialog>}
           <Dialog button="Editar" title={p.name}>{close => <div className="stack"><PersonForm person={p} done={close} /><PersonData person={p} done={close} /></div>}</Dialog></td>
       </tr>)}
     </Table>}</Loaded>
@@ -42,8 +43,8 @@ function PersonData({ person, done }: { person: Person; done: () => void }) {
 }
 
 function Invite({ person }: { person: Person }) {
-  const invite = useSave(() => api<{ path: string }>(`/people/${person.id}/invite`, {}))
-  if (invite.data) return <InviteLink path={invite.data.path} />
+  const invite = useSave(() => api<Link>(`/people/${person.id}/invite`, {}))
+  if (invite.data) return <InviteLink {...invite.data} />
   return <div className="stack"><p>{person.name} vai ver as suas quotas, pagamentos e recibos, e as contas do condomínio.</p>
     {invite.error && <p className="notice bad" role="alert">{invite.error.message}</p>}
     <button className="primary" disabled={invite.isPending} onClick={() => invite.mutate(undefined)}>Criar convite</button></div>

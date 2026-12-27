@@ -8,7 +8,7 @@ export const PrivacyPage = () => <article className="document">
   <section><h2>Quem é responsável</h2>
     <p>A administração do seu condomínio decide que dados regista e responde aos seus pedidos. O Condomix é o programa que ela usa.</p></section>
   <section><h2>Quem os vê</h2>
-    <p>A administração vê todos os dados. Os outros condóminos só veem o que está nas atas, nas contas do prédio, nos processos que lhes são comunicados e nos documentos partilhados com todos. Cada empresa de administração só vê os seus condomínios.</p></section>
+    <p>A administração vê todos os dados. Os outros condóminos só veem o que está nas atas, nas contas do prédio, nos processos que lhes são comunicados e nos documentos partilhados com todos. Cada empresa de administração só vê os seus condomínios. Quando o Condomix envia e-mails, o nome, o endereço e o texto passam pela Brevo, a empresa que os entrega.</p></section>
   <section><h2>Durante quanto tempo</h2>
     <p>Quando deixa de ser proprietário, pode pedir à administração que apague o seu e-mail, o telefone e a conta. O nome, o NIF e os registos do condomínio ficam, porque a administração tem de guardar os documentos do condomínio (Código Civil, artigo 1436.º). As cópias de segurança podem ter os dados apagados durante mais algum tempo.</p></section>
   <section><h2>Os seus direitos</h2>

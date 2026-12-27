@@ -14,4 +14,7 @@ services:
       - { key: ConnectionStrings__Database, sync: false }
       # The address people type, without https://. Passkeys stop working if it changes later.
       - { key: Passkeys__Domain, sync: false }
+      # Optional: the key and the confirmed sender address of a free Brevo account.
+      - { key: Email__Key, sync: false }
+      - { key: Email__From, sync: false }
       - { key: Jobs__Key, generateValue: true }

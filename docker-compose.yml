@@ -11,6 +11,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: Host=database;Database=condomix;Username=condomix;Password=condomix
+      # Email is off until these are in a file called .env. See the README.
+      Email__Key: ${EMAIL_KEY:-}
+      Email__From: ${EMAIL_FROM:-}
+      AppUrl: ${APP_URL:-http://localhost:8080}
     ports: ['127.0.0.1:8080:8080']
   # One copy a day in the folder "copias", for 14 days. See the README to put one back.
   backup:

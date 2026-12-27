@@ -1,5 +1,5 @@
 export type Role = 'Admin' | 'Staff' | 'Owner'
-export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string }
+export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string; emailEnabled: boolean }
 export type BuildingSummary = { id: string; name: string; address: string; city: string; units: number; permilage: number; archived: boolean; hasRecords: boolean }
 export type Building = { id: string; name: string; address: string; postalCode: string; city: string; nif: string; iban: string; dueDay: number; archived: boolean }
 export type UnitType = keyof typeof unitTypes
@@ -56,6 +56,8 @@ export type Outcome = 'Information' | 'Approved' | 'Rejected' | 'NoQuorum' | 'Wa
 export type AssemblySummary = { id: string; date: string; time: string; place: string; noticeSentOn: string | null; closedOn: string | null; building?: string }
 export type AttendanceRow = { unitId: string; unit: string; personId: string; person: string; permilage: number; votes: number; presence: Presence; representative: string | null; informedOn: string | null; answerUntil: string | null }
 export type AgendaItem = { id: string; position: number; title: string; majority: Majority; notes: string; outcome: Outcome | null; inFavour: number; against: number; abstained: number; votes: { unitId: string; choice: Choice }[] }
+export type NoticeEmail = { id: string; name: string; email: string | null; before: boolean; delivery: { sentOn: string; confirmedOn: string | null } | null }
+export type Link = { path: string; emailed?: boolean }
 export type Assembly = {
   id: string; buildingId: string; date: string; time: string; place: string; onlineLink: string | null; secondCall: 'WeekLater' | 'HalfHourLater'; noticeSentOn: string | null; heldOnSecondCall: boolean; heldOn: string
   chair: string | null; closedOn: string | null; building: { name: string; address: string; postalCode: string; city: string; nif: string }; company: string; lastDayToSend: string; lateNotice: boolean; lastDayToInform: string

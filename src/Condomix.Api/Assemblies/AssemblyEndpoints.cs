@@ -12,6 +12,8 @@ public static class AssemblyEndpoints
     public record ItemInput(string Title, Majority Majority);
     public record AssemblyInput(DateOnly Date, TimeOnly Time, string Place, SecondCall SecondCall, List<ItemInput> Items, string? OnlineLink = null);
     public record SendInput(DateOnly SentOn);
+    public record EmailInput(List<Guid> People);
+    public record ConfirmedInput(Guid PersonId, DateOnly On);
     public record PresenceInput(Guid UnitId, Presence Presence, string? Representative = null);
     public record AttendanceInput(bool SecondCall, List<PresenceInput> Units);
     public record VoteInput(Guid UnitId, VoteChoice Choice);
@@ -59,6 +61,42 @@ public static class AssemblyEndpoints
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+        // The staff say who asked for email in an earlier meeting: only the minutes can prove it. The last choice comes ready.
+        one.MapGet("/email", async (Guid id, AppDb db) =>
+        {
+            var building = await db.Assemblies.Where(a => a.Id == id).Select(a => a.BuildingId).SingleAsync();
+            return await Owners(db, building).OrderBy(p => p.Name).Select(p => new
+            {
+                p.Id, p.Name, p.Email,
+                before = db.NoticeDeliveries.Any(d => d.PersonId == p.Id && db.Assemblies.Any(a => a.Id == d.AssemblyId && a.BuildingId == building)),
+                delivery = db.NoticeDeliveries.Where(d => d.PersonId == p.Id && d.AssemblyId == id).Select(d => new { d.SentOn, d.ConfirmedOn }).FirstOrDefault(),
+            }).ToListAsync();
+        });
+        one.MapPost("/email", async (Guid id, EmailInput body, ClaimsPrincipal user, AppDb db, LisbonClock clock, CompanyMail mail) =>
+        {
+            var assembly = await Open(db, id);
+            if (assembly.Date <= clock.Today) throw new DomainException("A convocatória tem de ser enviada antes da assembleia.");
+            var building = await db.Buildings.SingleAsync(b => b.Id == assembly.BuildingId);
+            var people = await Owners(db, building.Id).Where(p => body.People.Contains(p.Id) && p.Email != null && !db.NoticeDeliveries.Any(d => d.AssemblyId == id && d.PersonId == p.Id)).ToListAsync();
+            if (people.Count == 0) throw new DomainException("Escolha quem recebe a convocatória por e-mail.");
+            var items = await db.AgendaItems.Where(i => i.AssemblyId == id).OrderBy(i => i.Position).ToListAsync();
+            var company = await db.Companies.Select(c => c.Name).SingleAsync();
+            var failed = await mail.Send([.. people.Select(p => new Recipient(p.Email!, p.Name))], $"Convocatória: assembleia de {assembly.Date:dd/MM/yyyy}, {building.Name}", NoticeText(assembly, building, items, company, mail.Link("/assembleias")), user.UserId());
+            var sent = people.Where(p => !failed.Contains(new Recipient(p.Email!, p.Name))).ToList();
+            if (sent.Count == 0) throw new DomainException("Não foi possível enviar os e-mails. Tente novamente mais tarde.");
+            db.AddRange(sent.Select(p => new NoticeDelivery { AssemblyId = id, PersonId = p.Id, SentOn = clock.Today }));
+            assembly.NoticeSentOn ??= clock.Today;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { failed = failed.Select(p => p.Name) });
+        });
+        one.MapPost("/confirmed", async (Guid id, ConfirmedInput body, AppDb db, LisbonClock clock) =>
+        {
+            if (await db.NoticeDeliveries.SingleOrDefaultAsync(d => d.AssemblyId == id && d.PersonId == body.PersonId) is not { } delivery) return Results.NotFound();
+            if (body.On > clock.Today || body.On < delivery.SentOn) throw new DomainException("A data tem de ser entre o dia do envio e hoje.");
+            delivery.ConfirmedOn = body.On;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
         // Before the minutes are closed, a meeting can still be called off.
         one.MapPost("/remove", async (Guid id, AppDb db) =>
         {
@@ -67,6 +105,7 @@ public static class AssemblyEndpoints
             var ids = items.Select(i => i.Id).ToList();
             db.RemoveRange(await db.Votes.Where(v => ids.Contains(v.AgendaItemId)).ToListAsync());
             db.RemoveRange(await db.Attendances.Where(a => a.AssemblyId == id).ToListAsync());
+            db.RemoveRange(await db.NoticeDeliveries.Where(d => d.AssemblyId == id).ToListAsync());
             db.RemoveRange(items);
             db.Remove(assembly);
             await db.SaveChangesAsync();
@@ -163,6 +202,22 @@ public static class AssemblyEndpoints
             .Select(a => new { a.Id, a.Date, a.Time, a.Place, a.NoticeSentOn, a.ClosedOn, building = db.Buildings.Where(b => b.Id == a.BuildingId).Select(b => b.Name).First() }).ToListAsync());
         mine.MapGet("/assemblies/{id:guid}", async (Guid id, ClaimsPrincipal user, AppDb db, LisbonClock clock) =>
             await Mine(db, user.PersonId()).SingleOrDefaultAsync(a => a.Id == id) is { } assembly ? Results.Ok(await View(db, assembly, clock.Today, forOwner: true)) : Results.NotFound());
+    }
+
+    private static IQueryable<Person> Owners(AppDb db, Guid building) => db.People.Where(p => db.Ownerships.Any(o => o.PersonId == p.Id && o.To == null && db.Units.Any(u => u.Id == o.UnitId && u.BuildingId == building)));
+
+    /// <summary>The same notice that the staff print, in plain text.</summary>
+    private static string NoticeText(Assembly a, Building b, List<AgendaItem> items, string company, string link)
+    {
+        var portuguese = System.Globalization.CultureInfo.GetCultureInfo("pt-PT");
+        string Long(DateOnly date) => date.ToString("d 'de' MMMM 'de' yyyy", portuguese);
+        var second = a.SecondCall == SecondCall.WeekLater ? $"no dia {Long(a.Date.AddDays(7))}, à mesma hora e no mesmo local" : "30 minutos depois, no mesmo local";
+        return $"Convocatória\n{b.Name}, {b.Address}, {b.PostalCode} {b.City}, NIF {b.Nif}\n\n"
+            + $"Nos termos do artigo 1432.º do Código Civil, convocam-se os condóminos para a assembleia que se realiza no dia {Long(a.Date)}, às {a.Time:HH\\:mm}, no seguinte local: {a.Place}.\n\nOrdem de trabalhos:\n"
+            + string.Concat(items.Select(i => $"{i.Position}. {i.Title}{(i.Majority == Majority.Unanimous ? " (exige a aprovação por unanimidade)" : "")}\n"))
+            + (a.OnlineLink is null ? "" : $"\nTambém pode participar por videochamada: {a.OnlineLink}\n")
+            + $"\nSe não comparecerem condóminos suficientes, a assembleia realiza-se em segunda convocatória {second}. Nesse caso decide por maioria dos votos dos presentes, desde que representem pelo menos um quarto do valor total do prédio.\n\n"
+            + $"Responda a este e-mail a dizer que recebeu a convocatória. A lei pede essa confirmação.\n\nSe tem conta no Condomix, encontra em {link} a convocatória e uma procuração para quem o representar.\n\nPela administração, {company}";
     }
 
     private static IQueryable<Assembly> Mine(AppDb db, Guid person) => db.Assemblies.Where(a => a.NoticeSentOn != null

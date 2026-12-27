@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { canUsePasskeys, signInWithPasskey } from '../passkeys'
@@ -24,6 +24,7 @@ export function SignInPage() {
       <Field label="E-mail" name="email" type="email" autoComplete="username" required />
       <Field label="Palavra-passe" name="password" type="password" autoComplete="current-password" required />
     </Form>
+    <p><Link to="/recuperar">Esqueci-me da palavra-passe</Link></p>
     {canUsePasskeys && <button onClick={() => passkey.mutate(undefined)} disabled={passkey.isPending}>Entrar com chave de acesso</button>}
     {passkey.error && <p className="notice bad" role="alert">{passkey.error.message}</p>}
     <p>Administra condomínios e ainda não tem conta? <Link to="/registar">Registe a sua empresa</Link>, é grátis.</p>
@@ -42,6 +43,29 @@ export function RegisterPage() {
       <Field label="Palavra-passe" name="password" type="password" autoComplete="new-password" minLength={12} hint="Pelo menos 12 caracteres. Uma frase curta é fácil de lembrar." required />
     </Form>
     <p><Link to="/entrar">Já tenho conta</Link></p>
+  </Welcome>
+}
+
+export function ForgotPage() {
+  const [sent, setSent] = useState(false)
+  return <Welcome title="Recuperar a palavra-passe">
+    {sent ? <p className="notice" role="status">Se este e-mail tiver uma conta, vai receber um link dentro de alguns minutos. Veja também no lixo eletrónico.</p>
+      : <><p>Enviamos-lhe um link para escolher uma palavra-passe nova.</p>
+        <Form submit="Enviar link" done={() => setSent(true)} save={v => api('/auth/forgot', { email: v.text('email') })}>
+          <Field label="E-mail" name="email" type="email" autoComplete="username" required />
+        </Form></>}
+    <p><Link to="/entrar">Voltar a entrar</Link></p>
+  </Welcome>
+}
+
+export function NewPasswordPage() {
+  const [query] = useSearchParams()
+  const go = useNavigate()
+  return <Welcome title="Escolher uma palavra-passe nova">
+    <Form submit="Guardar e entrar" done={() => go('/')} save={v => api('/auth/new-password', { userId: query.get('id'), token: query.get('codigo'), password: v.text('password') })}>
+      <Field label="Palavra-passe nova" name="password" type="password" autoComplete="new-password" minLength={12} hint="Pelo menos 12 caracteres. Uma frase curta é fácil de lembrar." required />
+    </Form>
+    <p><Link to="/recuperar">Pedir outro link</Link></p>
   </Welcome>
 }
 
