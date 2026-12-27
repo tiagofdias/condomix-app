@@ -1,0 +1,18 @@
+name: look
+on: { push: { branches: [claude/look] } }
+permissions: { actions: read, contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: android-test, path: r, run-id: 52154648351, github-token: "${{ github.token }}" }
+      - run: |
+          find r -type f | head -80
+          sudo apt-get install -qq -y webp > /dev/null 2>&1
+          f=$(find r -name failed-06-issue.png); cwebp -quiet -q 50 -resize 540 0 "$f" -o s.webp
+          echo PIC; base64 -w 3000 s.webp; echo ENDPIC
+          find r -path '*debug-06*' -name maestro.log | head -1 | xargs grep -E 'Tap|Assert|Launch|visible|ERROR' | cut -c1-260 | tail -40
+          grep -E 'ANR in|FATAL|am_crash|Force finishing|has died|lowmemory|Killing.*condomix' $(find r -name logcat.txt) | cut -c1-220 | tail -40
+          grep -E ' (E|W) ReactNativeJS|unknown:' $(find r -name logcat.txt) | cut -c1-250 | tail -20
+          grep -E 'fail|warn|error|429|50[0-9]' $(find r -name server.log) | cut -c1-220 | tail -30
