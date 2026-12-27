@@ -7,10 +7,10 @@ namespace Condomix.Api.Finance;
 public record PaymentView(Guid Id, int ReceiptNumber, DateOnly Date, decimal Amount, PaymentMethod Method, string? Note, bool Cancelled, bool IsReversal);
 public record AccountView(Guid UnitId, string UnitLabel, string BuildingName, Guid BuildingId, string BuildingNif, string Iban, string PaymentReference,
     Guid PersonId, string PersonName, bool CurrentOwner, decimal DueNow, decimal Credit, IReadOnlyList<ChargeStatus> Charges, IReadOnlyList<PaymentView> Payments);
-public record DebtView(Guid UnitId, string UnitLabel, Guid PersonId, string PersonName, decimal Total, DateOnly OldestDueDate, int DaysLate, DateOnly LegalDeadline, int DaysToLegalDeadline, decimal LegalMinimum);
+public record DebtView(Guid UnitId, string UnitLabel, Guid PersonId, string PersonName, decimal Total, DateOnly OldestDueDate, int DaysLate, DateOnly LegalDeadline, int DaysToLegalDeadline, decimal LegalMinimum, decimal Interest, bool HasCase);
 public record MonthCell(int Month, decimal Amount, decimal Paid, string Status);
 public record MapRow(Guid UnitId, string UnitLabel, string? OwnerName, IReadOnlyList<MonthCell> Months);
-public record YearAccounts(int Year, decimal BudgetedQuotas, decimal BudgetedReserve, decimal ChargedQuotas, decimal ChargedReserve, decimal ChargedExtra,
+public record YearAccounts(int Year, decimal BudgetedQuotas, decimal BudgetedReserve, decimal ChargedQuotas, decimal ChargedReserve, decimal ChargedExtra, decimal ChargedLate,
     decimal Received, decimal Expenses, decimal ExpensesFromReserve, decimal ReserveBalance);
 
 /// <summary>Read-only pictures of the accounts, shared by the staff pages and the owner page.</summary>
@@ -43,12 +43,14 @@ public class AccountViews(AppDb db, Ledger ledger, LisbonClock clock)
         var late = (await ledger.Charges(db.Charges.Where(c => units.Keys.Contains(c.UnitId) && c.DueDate < today)).ToListAsync()).Where(c => c.Outstanding > 0).ToList();
         var people = late.Select(c => c.PersonId).Distinct().ToList();
         var names = await db.People.Where(p => people.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name);
+        var interest = await ledger.Interest(buildingId);
+        var cases = (await db.LegalCases.Where(c => c.BuildingId == buildingId && c.ClosedOn == null && c.UnitId != null).Select(c => new { c.UnitId, c.PersonId }).ToListAsync()).Select(c => (c.UnitId!.Value, c.PersonId!.Value)).ToHashSet();
         return late.GroupBy(c => (c.UnitId, c.PersonId)).Select(g =>
         {
             var oldest = g.Min(c => c.DueDate);
             var deadline = DebtRules.LegalActionDeadline(oldest);
             return new DebtView(g.Key.UnitId, units[g.Key.UnitId], g.Key.PersonId, names[g.Key.PersonId], g.Sum(c => c.Outstanding),
-                oldest, today.DayNumber - oldest.DayNumber, deadline, deadline.DayNumber - today.DayNumber, DebtRules.LegalActionMinimum(today.Year));
+                oldest, today.DayNumber - oldest.DayNumber, deadline, deadline.DayNumber - today.DayNumber, DebtRules.LegalActionMinimum(today.Year), interest.GetValueOrDefault(g.Key), cases.Contains(g.Key));
         }).OrderByDescending(d => d.DaysLate).ThenBy(d => d.UnitLabel).ToList();
     }
 
@@ -61,7 +63,7 @@ public class AccountViews(AppDb db, Ledger ledger, LisbonClock clock)
             Owner = db.Ownerships.Where(o => o.UnitId == u.Id && o.To == null).Join(db.People, o => o.PersonId, p => p.Id, (o, p) => p.Name).FirstOrDefault(),
         }).ToListAsync();
         var ids = units.Select(u => u.Id).ToList();
-        var charges = (await ledger.Charges(db.Charges.Where(c => ids.Contains(c.UnitId) && c.Kind != ChargeKind.Extra && c.Period >= start && c.Period < end)).ToListAsync())
+        var charges = (await ledger.Charges(db.Charges.Where(c => ids.Contains(c.UnitId) && (c.Kind == ChargeKind.Quota || c.Kind == ChargeKind.Reserve) && c.Period >= start && c.Period < end)).ToListAsync())
             .ToLookup(c => (c.UnitId, c.Period.Month));
         return units.Select(u => new MapRow(u.Id, u.Label, u.Owner, Enumerable.Range(1, 12).Select(month =>
         {
@@ -96,7 +98,7 @@ public class AccountViews(AppDb db, Ledger ledger, LisbonClock clock)
         // The fund carries over from year to year, so its balance counts everything paid into it so far.
         var reserveIn = await db.Allocations.Join(db.Charges.Where(c => c.Kind == ChargeKind.Reserve && units.Contains(c.UnitId)), a => a.ChargeId, c => c.Id, (a, c) => a.Amount).SumAsync();
         var reserveAdjustments = await db.ManualLines.Where(l => l.Account == ChartOfAccounts.ReserveFund && db.ManualEntries.Any(m => m.Id == l.ManualEntryId && m.BuildingId == buildingId)).SumAsync(l => l.Credit - l.Debit);
-        return new YearAccounts(year, budgetedQuotas, budgetedReserve, Charged(ChargeKind.Quota), Charged(ChargeKind.Reserve), Charged(ChargeKind.Extra), received,
+        return new YearAccounts(year, budgetedQuotas, budgetedReserve, Charged(ChargeKind.Quota), Charged(ChargeKind.Reserve), Charged(ChargeKind.Extra), Charged(ChargeKind.Interest) + Charged(ChargeKind.Penalty), received,
             await inYear.Where(x => !x.PaidFromReserve).SumAsync(x => x.Amount), await inYear.Where(x => x.PaidFromReserve).SumAsync(x => x.Amount),
             reserveIn + reserveAdjustments - await expenses.Where(x => x.PaidFromReserve).SumAsync(x => x.Amount));
     }

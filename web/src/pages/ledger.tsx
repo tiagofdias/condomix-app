@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, day, methods, money, parseNumber, thisYear, today, type Account, type Payment, type YearAccounts } from '../api'
+import { api, day, methods, money, parseNumber, thisYear, today, type Account, type Charge, type Payment, type YearAccounts } from '../api'
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi } from '../ui'
 import { MyStatement } from './compliance'
 import { YearPicker } from './buildings'
@@ -8,7 +8,7 @@ import { YearPicker } from './buildings'
 export function YearTable({ path }: { path: string }) {
   const accounts = useApi<YearAccounts>(path)
   const rows: [string, (a: YearAccounts) => number][] = [
-    ['Quotas orçamentadas', a => a.budgetedQuotas], ['Quotas emitidas', a => a.chargedQuotas], ['Fundo de reserva emitido', a => a.chargedReserve], ['Quotas extra emitidas', a => a.chargedExtra],
+    ['Quotas orçamentadas', a => a.budgetedQuotas], ['Quotas emitidas', a => a.chargedQuotas], ['Fundo de reserva emitido', a => a.chargedReserve], ['Quotas extra emitidas', a => a.chargedExtra], ['Juros e multas lançados', a => a.chargedLate],
     ['Recebido dos condóminos', a => a.received], ['Despesas correntes', a => a.expenses], ['Despesas pagas pelo fundo de reserva', a => a.expensesFromReserve]]
   return <Loaded query={accounts}>{a => <table className="sums"><tbody>{rows.map(([name, value]) => <tr key={name}><th scope="row">{name}</th><td className="number">{money(value(a))}</td></tr>)}</tbody>
     <tfoot><tr><th scope="row">Saldo atual do fundo de reserva</th><td className="number">{money(a.reserveBalance)}</td></tr></tfoot></table>}</Loaded>
@@ -22,8 +22,8 @@ function Balance({ account }: { account: Account }) {
 function Movements({ account, reverse }: { account: Account; reverse?: boolean }) {
   const open = account.charges.filter(c => c.outstanding > 0).reverse()
   return <>
-    <section><h3>Por pagar</h3><Table head={['Descrição', 'Vence em', ['Falta pagar', 'number']]} empty="Não há quotas por pagar.">
-      {open.map(c => <tr key={c.id}><td>{c.description}</td><td className={c.dueDate < today() ? 'alert' : ''}>{day(c.dueDate)}{c.dueDate < today() && <small>Em atraso</small>}</td><td className="number">{money(c.outstanding)}{c.paid > 0 && <small>de {money(c.amount)}</small>}</td></tr>)}</Table></section>
+    <section><h3>Por pagar</h3><Table head={['Descrição', 'Vence em', ['Falta pagar', 'number'], ...(reverse ? [''] : [])]} empty="Não há quotas por pagar.">
+      {open.map(c => <tr key={c.id}><td>{c.description}</td><td className={c.dueDate < today() ? 'alert' : ''}>{day(c.dueDate)}{c.dueDate < today() && <small>Em atraso</small>}</td><td className="number">{money(c.outstanding)}{c.paid > 0 && <small>de {money(c.amount)}</small>}</td>{reverse && <td className="end">{(c.kind === 'Interest' || c.kind === 'Penalty') && <ReverseCharge charge={c} />}</td>}</tr>)}</Table></section>
     <section><h3>Pagamentos</h3><Table head={['Data', 'Recibo', 'Forma', ['Valor', 'number'], '']} empty="Ainda não há pagamentos.">
       {account.payments.map(p => <tr key={p.id} className={p.cancelled || p.isReversal ? 'cancelled' : ''}><td>{day(p.date)}</td><td>{p.cancelled || p.isReversal ? p.receiptNumber : <Link to={`/recibo/${account.unitId}/${p.id}`} aria-label={`Ver recibo ${p.receiptNumber}`}>{p.receiptNumber}</Link>}</td><td>{p.isReversal ? 'Anulação' : methods[p.method]}{p.note && <small>{p.note}</small>}</td><td className="number">{money(p.amount)}</td>
         <td className="end">{p.cancelled ? 'Anulado' : !p.isReversal && reverse && <Reverse payment={p} />}</td></tr>)}</Table></section>
@@ -33,6 +33,10 @@ function Movements({ account, reverse }: { account: Account; reverse?: boolean }
 const Reverse = ({ payment }: { payment: Payment }) => <Dialog button="Anular" title={`Anular o recibo ${payment.receiptNumber}`}>{close =>
   <Form submit="Anular pagamento" done={close} save={v => api(`/payments/${payment.id}/reverse`, { reason: v.text('reason') })}>
     <p>As quotas que este pagamento cobria voltam a ficar por pagar. O registo original mantém-se.</p><Field label="Motivo" name="reason" required /></Form>}</Dialog>
+
+const ReverseCharge = ({ charge }: { charge: Charge }) => <Dialog button="Anular" title={`Anular: ${charge.description}`}>{close =>
+  <Form submit="Anular valor" done={close} save={v => api(`/charges/${charge.id}/reverse`, { reason: v.text('reason') })}>
+    <p>O valor deixa de estar em dívida. O registo original mantém-se.</p><Field label="Motivo" name="reason" required /></Form>}</Dialog>
 
 export function UnitPage() {
   const { id = '' } = useParams()

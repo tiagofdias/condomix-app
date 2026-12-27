@@ -202,6 +202,16 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await dialog.getByRole('button', { name: 'Guardar orçamento' }).click()
   await expect(page.getByText('Faltam 2 orçamentos de outras empresas.')).toBeVisible()
 
+  await page.getByRole('link', { name: 'Processos' }).click()
+  await page.getByRole('button', { name: 'Novo processo' }).click()
+  await dialog.getByLabel('Assunto').fill('Infiltração na cave')
+  await dialog.getByRole('button', { name: 'Guardar processo' }).click()
+  await expect(page.getByText('Avise os condóminos deste processo.')).toBeVisible()
+  await page.getByRole('button', { name: 'Avisar condóminos' }).click()
+  await expect(dialog.getByLabel('Texto do aviso')).toHaveValue(/Infiltração na cave/)
+  await dialog.getByRole('button', { name: 'Registar aviso' }).click()
+  await expect(page.getByText(/Próximo aviso até/)).toBeVisible()
+
   // The staff see the owner's request and answer it.
   await page.goto('/condominios')
   await page.getByRole('link', { name: 'Edifício Teste' }).click()

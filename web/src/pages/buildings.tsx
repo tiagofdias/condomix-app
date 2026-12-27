@@ -5,6 +5,7 @@ import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } f
 import { BooksTab, ExpensesTab } from './accounting'
 import { AssembliesTab } from './assemblies'
 import { InsuranceTab, PendingStatements, StatementsSection } from './compliance'
+import { CasesTab } from './cases'
 import { DocumentsTab, WorksTab } from './documents'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
@@ -58,12 +59,12 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros', obras: 'Obras', documentos: 'Documentos' }
+const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros', obras: 'Obras', documentos: 'Documentos', processos: 'Processos' }
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab, obras: WorksTab, documentos: DocumentsTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab, obras: WorksTab, documentos: DocumentsTab, processos: CasesTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>
@@ -134,11 +135,22 @@ function DebtsTab({ id }: { id: string }) {
   const debts = useApi<Debt[]>(`/buildings/${id}/debts`)
   return <><Loaded query={debts}>{list => <section>
     {list.length > 0 && <p>Total em atraso: <strong>{money(list.reduce((sum, d) => sum + d.total, 0))}</strong>. Quando a dívida chega a {money(list[0].legalMinimum)}, a lei dá ao administrador 90 dias, desde o primeiro incumprimento, para agir em tribunal, salvo se a assembleia decidir outra coisa (Decreto-Lei 268/94, artigo 6.º).</p>}
-    <Table head={['Fração', 'Devedor', ['Em dívida', 'number'], 'Desde', 'Prazo para agir']} empty="Não há quotas em atraso.">
-      {list.map(d => <tr key={d.unitId + d.personId}><td><Link to={`/fracoes/${d.unitId}`}>{d.unitLabel}</Link></td><td>{d.personName}</td><td className="number">{money(d.total)}</td>
+    <Table head={['Fração', 'Devedor', ['Em dívida', 'number'], ['Juros por lançar', 'number'], 'Desde', 'Prazo para agir', '']} empty="Não há quotas em atraso.">
+      {list.map(d => <tr key={d.unitId + d.personId}><td><Link to={`/fracoes/${d.unitId}`}>{d.unitLabel}</Link></td><td>{d.personName}</td><td className="number">{money(d.total)}</td><td className="number">{money(d.interest)}</td>
         <td>{day(d.oldestDueDate)}<small>{d.daysLate} {d.daysLate === 1 ? 'dia' : 'dias'} de atraso</small></td>
-        {d.total < d.legalMinimum ? <td>Sem prazo<small>Abaixo do valor mínimo</small></td> : <td className={d.daysToLegalDeadline <= 15 ? 'alert' : ''}>{day(d.legalDeadline)}<small>{d.daysToLegalDeadline < 0 ? 'Prazo ultrapassado' : d.daysToLegalDeadline === 0 ? 'Termina hoje' : `Faltam ${d.daysToLegalDeadline} ${d.daysToLegalDeadline === 1 ? 'dia' : 'dias'}`}</small></td>}</tr>)}
+        {d.hasCase ? <td>Processo aberto<small><Link to={`/condominios/${id}/processos`}>Ver processos</Link></small></td> : d.total < d.legalMinimum ? <td>Sem prazo<small>Abaixo do valor mínimo</small></td> : <td className={d.daysToLegalDeadline <= 15 ? 'alert' : ''}>{day(d.legalDeadline)}<small>{d.daysToLegalDeadline < 0 ? 'Prazo ultrapassado' : d.daysToLegalDeadline === 0 ? 'Termina hoje' : `Faltam ${d.daysToLegalDeadline} ${d.daysToLegalDeadline === 1 ? 'dia' : 'dias'}`}</small></td>}
+        <td className="end"><LateCharges id={id} debt={d} /></td></tr>)}
     </Table></section>}</Loaded><StatementsSection id={id} /></>
+}
+
+function LateCharges({ id, debt: d }: { id: string; debt: Debt }) {
+  const path = `/buildings/${id}/debts/${d.unitId}/${d.personId}`
+  return <>{d.interest > 0 && <Dialog button="Lançar juros" title={`Lançar juros a ${d.personName}`}>{close => <Form submit="Lançar juros" done={close} save={() => api(`${path}/interest`, {})}>
+      <p>São <strong>{money(d.interest)}</strong> até hoje, à taxa legal de 4% ao ano, sobre as quotas que ainda estão por pagar. Ficam na conta do condómino e na contabilidade.</p></Form>}</Dialog>} <Dialog button="Multa" title={`Multa a ${d.personName}`}>{close =>
+    <Form submit="Lançar multa" done={close} save={v => api(`${path}/penalty`, { amount: parseNumber(v.text('amount')), dueDate: v.text('due'), reason: v.text('reason') })}>
+      <p>Só pode cobrar multas aprovadas em assembleia ou previstas no regulamento (Decreto-Lei 268/94, artigo 6.º). A lei também limita o total de multas por ano. Confirme o limite antes de lançar.</p>
+      <Field label="Onde foi aprovada" name="reason" placeholder="Assembleia de 10/01/2026, ponto 4" required />
+      <div className="pair"><Amount label="Valor" name="amount" /><Field label="Data limite" name="due" type="date" min={today()} defaultValue={today()} required /></div></Form>}</Dialog></>
 }
 
 function BankTab({ id }: { id: string }) {

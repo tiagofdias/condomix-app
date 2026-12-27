@@ -97,7 +97,7 @@ public class BudgetShare : CompanyRecord, IAppendOnly
     public decimal AnnualReserve { get; set; }
 }
 
-public enum ChargeKind { Quota, Reserve, Extra }
+public enum ChargeKind { Quota, Reserve, Extra, Interest, Penalty }
 
 public class Charge : CompanyRecord, IAppendOnly
 {
@@ -108,8 +108,10 @@ public class Charge : CompanyRecord, IAppendOnly
     public ChargeKind Kind { get; set; }
     public DateOnly Period { get; set; }
     public DateOnly DueDate { get; set; }
+    /// <summary>Negative only when this record cancels another charge.</summary>
     public decimal Amount { get; set; }
     public string Description { get; set; } = "";
+    public Guid? ReversesChargeId { get; set; }
 }
 
 public enum PaymentMethod { Transfer, Cash, Cheque, DirectDebit }
@@ -317,6 +319,33 @@ public class Quote : CompanyRecord
     public string? Note { get; set; }
     public Guid? DocumentId { get; set; }
     public bool Chosen { get; set; }
+}
+
+public enum CaseKind { Court, Injunction, Arbitration, Offence, Administrative }
+
+/// <summary>A process with the building in it. The owners must be told when it starts and at least every six months (Civil Code, art. 1436).</summary>
+public class LegalCase : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    /// <summary>Set together when the process is about someone's debt.</summary>
+    public Guid? UnitId { get; set; }
+    public Guid? PersonId { get; set; }
+    public CaseKind Kind { get; set; }
+    public string Title { get; set; } = "";
+    public string? Number { get; set; }
+    public string? Court { get; set; }
+    public DateOnly StartedOn { get; set; }
+    public DateOnly? ClosedOn { get; set; }
+    /// <summary>Judicial secrecy or confidential information: the owners do not see it.</summary>
+    public bool Confidential { get; set; }
+    public DateOnly? InformedOn { get; set; }
+}
+
+public class CaseEvent : CompanyRecord
+{
+    public Guid LegalCaseId { get; set; }
+    public DateOnly Date { get; set; }
+    public string Text { get; set; } = "";
 }
 
 public class BankTransaction : CompanyRecord
