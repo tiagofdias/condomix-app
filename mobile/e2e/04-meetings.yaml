@@ -1,0 +1,16 @@
+# A meeting and its notice.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: Meetings
+- extendedWaitUntil: { visible: ".*20:30", timeout: 30000 }
+- tapOn: ".*20:30"
+- extendedWaitUntil: { visible: "1. Approval of last year's accounts", timeout: 30000 }
+- takeScreenshot: 07-meeting
+- tapOn: Notice and proxy form
+- extendedWaitUntil: { visible: ".*Building lobby.*", timeout: 40000 }
+- takeScreenshot: 08-notice
+- back
+- back

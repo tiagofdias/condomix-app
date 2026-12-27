@@ -1,0 +1,21 @@
+# A new issue with a photo.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: Issues
+- tapOn: Report an issue
+- tapOn: What is the problem
+- inputText: Broken window
+- takeScreenshot: 09-keyboard
+- hideKeyboard
+- tapOn: Take a photo
+- runFlow: { when: { visible: "While using the app|WHILE USING THE APP" }, commands: [{ tapOn: "While using the app|WHILE USING THE APP" }] }
+- runFlow: camera.yaml
+- extendedWaitUntil: { visible: Remove photo, timeout: 30000 }
+- takeScreenshot: 10-photo
+- scrollUntilVisible: { element: { text: Report an issue, below: Remove photo } }
+- tapOn: { text: Report an issue, below: Remove photo }
+- extendedWaitUntil: { visible: Broken window, timeout: 60000 }
+- takeScreenshot: 11-issues

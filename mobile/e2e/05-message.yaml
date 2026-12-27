@@ -1,0 +1,14 @@
+# A message about an issue.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: Issues
+- extendedWaitUntil: { visible: Front door does not close, timeout: 30000 }
+- tapOn: Write message
+- inputText: It is worse today
+- hideKeyboard
+- scrollUntilVisible: { element: Send message }
+- tapOn: Send message
+- extendedWaitUntil: { visible: It is worse today, timeout: 30000 }

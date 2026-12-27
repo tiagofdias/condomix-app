@@ -1,0 +1,19 @@
+# Payments, a receipt, the accounts of the building and the statement for a sale.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "See payments and receipts|Pay .*" }
+- tapOn: { text: "See payments and receipts|Pay .*", index: 0 }
+- scrollUntilVisible: { element: "Receipt no\\. .*" }
+- takeScreenshot: 03-unit
+- tapOn: { text: "Receipt no\\. .*", index: 0 }
+- extendedWaitUntil: { visible: ".*Received from.*", timeout: 40000 }
+- takeScreenshot: 04-receipt
+- back
+- scrollUntilVisible: { element: Request statement, timeout: 60000 }
+- takeScreenshot: 06-accounts
+- tapOn: Request statement
+- extendedWaitUntil: { visible: "Requested on .*", timeout: 30000 }
+

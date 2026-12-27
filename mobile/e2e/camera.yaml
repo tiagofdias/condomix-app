@@ -1,0 +1,11 @@
+# The camera of the emulator. Its first use asks questions that have nothing to do with the app.
+appId: pt.condomix.app
+---
+- repeat:
+    times: 4
+    while: { visible: "NEXT|Next|Got it|While using the app|WHILE USING THE APP|Don.t allow" }
+    commands: [{ tapOn: { text: "NEXT|Next|Got it|While using the app|WHILE USING THE APP|Don.t allow", index: 0 } }]
+- takeScreenshot: 09-camera
+- tapOn: { id: ".*shutter.*" }
+- extendedWaitUntil: { visible: { id: ".*(done_button|btn_done|confirm).*" }, timeout: 30000 }
+- tapOn: { id: ".*(done_button|btn_done|confirm).*" }

@@ -16,4 +16,5 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           JOB_KEY: ${{ secrets.JOB_KEY }}
         # The first call can take a minute, while the free host wakes up.
-        run: curl --fail-with-body --silent --show-error --max-time 180 --retry 3 --retry-delay 30 --retry-all-errors -X POST -H "X-Job-Key: $JOB_KEY" "$APP_URL/api/jobs/issue-quotas"
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 180 --retry 3 --retry-delay 30 --retry-all-errors -X POST -H "X-Job-Key: $JOB_KEY" "$APP_URL/api/jobs/issue-quotas"

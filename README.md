@@ -13,6 +13,7 @@ Condominium management for small administration companies and their owners. The 
 - **Meetings**: notice with proxy form and legal deadlines, attendance, votes by permilage with the majority each point needs, minutes ready to sign, and answers from absent owners.
 - **Owners**: what they owe, how to pay, their receipts and the building's accounts.
 - **Sign-in**: password or passkey.
+- **Android app**: the same accounts on the phone, for owners and for staff at the building.
 
 It is free to use and runs on free plans.
 
@@ -88,6 +89,18 @@ Rules to keep:
 - **The social support index changes every year.** Add the new amount to `DebtRules` when it is published.
 - **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.
 - **A debt belongs to a person and a unit.** It stays with whoever owned the unit when the period began.
+
+## Android app
+
+`mobile/` is a native app made with React Native and Expo.
+
+- **Owners**: what they owe and how to pay, receipts, the building's accounts, meetings, documents, and issues with a photo.
+- **Staff at the building**: issues, maintenance and announcements. Office work opens as in the browser.
+- **On the phone**: notices of what is new, a fingerprint lock, the last pages without a connection, and issues that wait on the phone until there is one.
+
+The app looks for news every few hours by itself, so there is no account at Google and no cost. It starts connected to the public demo: a company's owners change the address on the first page. The server must use `https`. Passkeys work only in the browser.
+
+It shares the types, texts and translations of `web/src`. Receipts, notices, minutes and declarations are the pages of the web app, so the legal words exist once. `npm run check` in `mobile/` checks types and texts, and `mobile/build-apk.sh` makes the file to install.
 
 ## Show it as a public demo
 

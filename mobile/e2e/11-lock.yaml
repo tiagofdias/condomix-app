@@ -1,0 +1,28 @@
+# The phone has the PIN 1111. Turning the lock on asks for it, and so does opening the app.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: Account, timeout: 60000 }
+- tapOn: Account
+- tapOn: Ask for the fingerprint
+- extendedWaitUntil: { visible: "Confirm that .*", timeout: 30000 }
+- takeScreenshot: 26-pin
+- inputText: "1111"
+- pressKey: Enter
+- extendedWaitUntil: { visible: Sign out, timeout: 30000 }
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: Open Condomix, timeout: 60000 }
+# The first one can close only the keyboard.
+- repeat: { times: 3, while: { visible: Open Condomix }, commands: [back] }
+- extendedWaitUntil: { visible: Unlock, timeout: 30000 }
+- takeScreenshot: 27-locked
+- tapOn: Unlock
+- extendedWaitUntil: { visible: Open Condomix, timeout: 30000 }
+- inputText: "1111"
+- pressKey: Enter
+- extendedWaitUntil: { visible: Units, timeout: 60000 }
+- tapOn: Account
+- scrollUntilVisible: { element: Sign out }
+- tapOn: Sign out
+- extendedWaitUntil: { visible: Try Condomix, timeout: 60000 }
+- takeScreenshot: 28-signed-out

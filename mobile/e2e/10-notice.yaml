@@ -1,0 +1,8 @@
+# After an announcement was published and the phone looked for news.
+appId: pt.condomix.app
+---
+- extendedWaitUntil: { visible: Lift stopped, timeout: 60000 }
+- takeScreenshot: 25-notice
+- tapOn: Lift stopped
+- extendedWaitUntil: { visible: Units, timeout: 60000 }
+- extendedWaitUntil: { visible: Lift stopped, timeout: 60000 }

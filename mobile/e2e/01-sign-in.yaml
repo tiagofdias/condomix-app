@@ -1,0 +1,17 @@
+# The first opening: the address of the server, and in as an owner. The next tests go on from here.
+appId: pt.condomix.app
+---
+- launchApp: { clearState: true, permissions: { all: unset } }
+- extendedWaitUntil: { visible: Try Condomix, timeout: 90000 }
+- takeScreenshot: 01-sign-in
+- scrollUntilVisible: { element: Change the address }
+- tapOn: Change the address
+- assertVisible: Address of Condomix
+- tapOn: Save
+- extendedWaitUntil: { visible: Try Condomix, timeout: 60000 }
+- tapOn: Enter as an owner
+- extendedWaitUntil: { visible: Cleaning the gutters, timeout: 60000 }
+- takeScreenshot: 02-home
+- tapOn: Get notices
+- tapOn: Allow
+- extendedWaitUntil: { notVisible: Get notices, timeout: 30000 }

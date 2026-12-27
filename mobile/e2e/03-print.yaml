@@ -1,0 +1,17 @@
+# A receipt goes to the print page of the phone.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "See payments and receipts|Pay .*" }
+- tapOn: { text: "See payments and receipts|Pay .*", index: 0 }
+- scrollUntilVisible: { element: "Receipt no\\. .*" }
+- tapOn: { text: "Receipt no\\. .*", index: 0 }
+- extendedWaitUntil: { visible: ".*Received from.*", timeout: 40000 }
+- tapOn: Print or save as PDF
+- extendedWaitUntil: { visible: "Save as PDF|Select a printer|.*[Pp]rint.*[Pp]review.*|Copies:.*", timeout: 40000 }
+- extendedWaitUntil: { visible: ".*1 ?(of|/) ?1.*", timeout: 20000, optional: true }
+- takeScreenshot: 05-print
+- back
+- extendedWaitUntil: { visible: ".*Received from.*", timeout: 40000 }
