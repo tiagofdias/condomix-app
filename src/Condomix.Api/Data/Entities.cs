@@ -41,6 +41,8 @@ public class Building : CompanyRecord
     public string Iban { get; set; } = "";
     /// <summary>Day of the month when each quota is due.</summary>
     public int DueDay { get; set; } = 8;
+    /// <summary>Hidden from the list and without new quotas. The money records stay, and it can be restored.</summary>
+    public bool Archived { get; set; }
 }
 
 public enum UnitType { Apartment, Shop, Garage, Storage, Office, Other }

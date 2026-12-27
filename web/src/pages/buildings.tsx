@@ -12,10 +12,32 @@ export function BuildingsPage() {
   return <>
     <header className="title"><h1>Condomínios</h1>
       <Dialog button="Novo condomínio" title="Novo condomínio" className="primary">{() => <BuildingForm done={b => go(`/condominios/${b.id}/fracoes`)} />}</Dialog></header>
-    <Loaded query={buildings}>{list => list.length === 0 ? <p className="empty">Comece por adicionar o primeiro condomínio. Depois junta as frações e aprova o orçamento.</p>
-      : <ul className="buildings">{list.map(b => <li key={b.id}><Link to={`/condominios/${b.id}`}><strong>{b.name}</strong><span>{b.address}, {b.city}</span>
-        <span>{b.units} {b.units === 1 ? 'fração' : 'frações'}{b.permilage !== 1000 && `, faltam ${1000 - b.permilage} de permilagem`}</span></Link></li>)}</ul>}</Loaded>
+    <Loaded query={buildings}>{list => {
+      const [active, archived] = [list.filter(b => !b.archived), list.filter(b => b.archived)]
+      return <>
+        {active.length === 0 ? <p className="empty">Comece por adicionar o primeiro condomínio. Depois junta as frações e aprova o orçamento.</p> : <BuildingList list={active} />}
+        {archived.length > 0 && <section><h2>Arquivados</h2><BuildingList list={archived} /></section>}</>
+    }}</Loaded>
   </>
+}
+
+const BuildingList = ({ list }: { list: BuildingSummary[] }) => <ul className="buildings">{list.map(b => <li key={b.id}>
+  <Link to={`/condominios/${b.id}`}><strong>{b.name}</strong><span>{b.address}, {b.city}</span>
+    <span>{b.units} {b.units === 1 ? 'fração' : 'frações'}{b.permilage !== 1000 && `, faltam ${1000 - b.permilage} de permilagem`}</span></Link>
+  <div className="actions">{b.archived ? <Restore id={b.id} /> : <>
+    <Dialog button="Editar" title={`Editar ${b.name}`}>{close => <EditBuilding id={b.id} done={close} />}</Dialog>
+    <Dialog button={b.hasRecords ? 'Arquivar' : 'Apagar'} title={`${b.hasRecords ? 'Arquivar' : 'Apagar'} ${b.name}?`}>{close => <Form submit={b.hasRecords ? 'Arquivar condomínio' : 'Apagar condomínio'} done={close} save={() => api(`/buildings/${b.id}/remove`, {})}>
+      <p>{b.hasRecords ? 'Este condomínio tem movimentos de dinheiro, por isso não se apaga. Sai da lista e deixa de emitir quotas, mas o histórico mantém-se e pode repô-lo quando quiser.'
+        : 'O condomínio e as suas frações são apagados para sempre. As pessoas mantêm-se.'}</p></Form>}</Dialog></>}</div></li>)}</ul>
+
+function EditBuilding({ id, done }: { id: string; done: () => void }) {
+  const building = useApi<Building>(`/buildings/${id}`)
+  return <Loaded query={building}>{b => <BuildingForm building={b} done={done} />}</Loaded>
+}
+
+function Restore({ id }: { id: string }) {
+  const restore = useSave(() => api(`/buildings/${id}/restore`, {}))
+  return <><button disabled={restore.isPending} onClick={() => restore.mutate(undefined)}>Repor</button>{restore.error && <small className="alert" role="alert">{restore.error.message}</small>}</>
 }
 
 function BuildingForm({ building, done }: { building?: Building; done: (b: Building) => void }) {
@@ -41,6 +63,7 @@ export function BuildingPage() {
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>
+    {b.archived && <div className="notice title"><p>Este condomínio está arquivado e não emite quotas.</p><Restore id={id} /></div>}
     <nav className="tabs" aria-label="Condomínio">{Object.entries(tabs).map(([key, name]) => <NavLink key={key} to={`/condominios/${id}/${key}`} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined}>{name}</NavLink>)}</nav>
     <Page id={id} />
   </>}</Loaded>

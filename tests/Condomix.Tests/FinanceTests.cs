@@ -186,6 +186,27 @@ public class FinanceTests(App app) : IDisposable
     }
 
     [Fact]
+    public async Task An_unused_building_is_deleted_and_a_used_one_is_archived()
+    {
+        var unused = await Sample.Create(app, budget: false);
+        Assert.False((await unused.Staff.Post($"/buildings/{unused.Building}/remove")).GetProperty("archived").GetBoolean());
+        Assert.Empty((await unused.Staff.Get("/buildings")).EnumerateArray());
+        Assert.Equal(2, (await unused.Staff.Get("/people")).GetArrayLength());
+
+        var used = await Sample.Create(app);
+        await used.Issue();
+        Assert.True((await used.Staff.Post($"/buildings/{used.Building}/remove")).GetProperty("archived").GetBoolean());
+        Assert.Contains("arquivado", await used.Staff.Refused($"/buildings/{used.Building}/issue-quotas", new { }));
+        Assert.Equal(198, (await used.Account(used.UnitA, used.OwnerA)).Number("dueNow"));
+        await used.Staff.Post($"/buildings/{used.Building}/restore");
+        await used.Issue();
+
+        // Another company can do neither.
+        await unused.Staff.Refused($"/buildings/{used.Building}/remove", new { }, 404);
+        await unused.Staff.Refused($"/buildings/{used.Building}/restore", new { }, 404);
+    }
+
+    [Fact]
     public async Task The_scheduled_job_needs_its_key_and_issues_for_every_company()
     {
         var (one, two) = (await Sample.Create(app), await Sample.Create(app));

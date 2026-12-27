@@ -1,7 +1,7 @@
 export type Role = 'Admin' | 'Staff' | 'Owner'
 export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string }
-export type BuildingSummary = { id: string; name: string; address: string; city: string; units: number; permilage: number }
-export type Building = { id: string; name: string; address: string; postalCode: string; city: string; nif: string; iban: string; dueDay: number }
+export type BuildingSummary = { id: string; name: string; address: string; city: string; units: number; permilage: number; archived: boolean; hasRecords: boolean }
+export type Building = { id: string; name: string; address: string; postalCode: string; city: string; nif: string; iban: string; dueDay: number; archived: boolean }
 export type UnitType = keyof typeof unitTypes
 export type Unit = { id: string; label: string; type: UnitType; permilage: number; paymentReference: string; owner: { id: string; name: string; from: string } | null }
 export type Person = { id: string; name: string; nif: string | null; email: string | null; phone: string | null; units: string[]; hasAccount: boolean }

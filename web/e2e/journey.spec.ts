@@ -85,6 +85,9 @@ test('a company sets up a building, collects quotas and invites an owner', async
   // The owner accepts the invite, adds a passkey, and signs in with it.
   await page.getByRole('link', { name: 'Pessoas' }).click()
   await page.getByRole('row', { name: 'Bruno' }).getByRole('button', { name: 'Convidar' }).click()
+  // The window opens from a table row, and still has to sit in the middle.
+  const box = (await dialog.boundingBox())!
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(12)
   await dialog.getByRole('button', { name: 'Criar convite' }).click()
   const invite = await dialog.getByLabel('Link do convite').inputValue()
 
@@ -109,5 +112,17 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await phone.getByRole('button', { name: 'Sair' }).click()
   await phone.getByRole('button', { name: 'Entrar com chave de acesso' }).click()
   await expect(phone.getByRole('heading', { name: 'As minhas frações' })).toBeVisible()
+
+  // A building with quotas is archived, not deleted, and comes back.
+  await page.goto('/condominios')
+  await page.getByRole('button', { name: 'Editar' }).click()
+  await dialog.getByLabel('Nome').fill('Edifício Novo')
+  await dialog.getByRole('button', { name: 'Guardar alterações' }).click()
+  await page.getByRole('button', { name: 'Arquivar' }).click()
+  await dialog.getByRole('button', { name: 'Arquivar condomínio' }).click()
+  await expect(page.getByRole('heading', { name: 'Arquivados' })).toBeVisible()
+  await page.getByRole('button', { name: 'Repor' }).click()
+  await expect(page.getByRole('heading', { name: 'Arquivados' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Edifício Novo' })).toBeVisible()
   expect(errors).toEqual([])
 })

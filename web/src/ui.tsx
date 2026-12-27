@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
 import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { api } from './api'
 
@@ -50,9 +51,10 @@ export function Dialog({ button, title, className, children }: { button: string;
   const close = () => ref.current?.close()
   return <>
     <button type="button" className={className} onClick={() => { setOpen(true); ref.current?.showModal() }}>{button}</button>
-    <dialog ref={ref} aria-labelledby={id} onClose={() => setOpen(false)}>
+    {/* Outside the page, so a table row cannot pass its alignment on to the window. */}
+    {createPortal(<dialog ref={ref} aria-labelledby={id} onClose={() => setOpen(false)}>
       {open && <><header><h2 id={id}>{title}</h2><button type="button" className="plain" onClick={close}>Fechar</button></header>{children(close)}</>}
-    </dialog>
+    </dialog>, document.body)}
   </>
 }
 
