@@ -28,6 +28,7 @@ services.AddDbContext<AppDb>((provider, options) => options
 services.AddScoped<Ledger>();
 services.AddScoped<AccountViews>();
 services.AddScoped<Accounting>();
+services.AddScoped<Condomix.Api.Compliance.Statements>();
 services.AddScoped<SampleData>();
 services.AddDataProtection().SetApplicationName("Condomix").PersistKeysToDbContext<AppDb>();
 

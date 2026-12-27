@@ -31,6 +31,8 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<AgendaItem> AgendaItems => Set<AgendaItem>();
     public DbSet<Attendance> Attendances => Set<Attendance>();
     public DbSet<Vote> Votes => Set<Vote>();
+    public DbSet<DebtStatement> DebtStatements => Set<DebtStatement>();
+    public DbSet<InsurancePolicy> InsurancePolicies => Set<InsurancePolicy>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -87,6 +89,10 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<Attendance, Person>(builder, a => new { a.CompanyId, a.PersonId });
         Link<Vote, AgendaItem>(builder, v => new { v.CompanyId, v.AgendaItemId });
         Link<Vote, Unit>(builder, v => new { v.CompanyId, v.UnitId });
+        Link<DebtStatement, Unit>(builder, s => new { s.CompanyId, s.UnitId });
+        Link<DebtStatement, Person>(builder, s => new { s.CompanyId, s.PersonId });
+        Link<InsurancePolicy, Building>(builder, p => new { p.CompanyId, p.BuildingId });
+        Link<InsurancePolicy, Unit>(builder, p => new { p.CompanyId, p.UnitId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 
@@ -111,6 +117,9 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<Attendance>().Property(a => a.Permilage).HasPrecision(7, 3);
         builder.Entity<Attendance>().HasIndex(a => new { a.AssemblyId, a.UnitId }).IsUnique();
         builder.Entity<Vote>().HasIndex(v => new { v.AgendaItemId, v.UnitId }).IsUnique();
+        builder.Entity<DebtStatement>().Property(s => s.Content).HasColumnType("jsonb");
+        // One open request per unit, so asking twice does not start two deadlines.
+        builder.Entity<DebtStatement>().HasIndex(s => s.UnitId).IsUnique().HasFilter("\"IssuedOn\" IS NULL");
         builder.Entity<BankTransaction>().HasIndex(t => new { t.BuildingId, t.Date, t.Description, t.Amount, t.Occurrence }).IsUnique();
         builder.Entity<AuditEntry>().Property(a => a.Changes).HasColumnType("jsonb");
         builder.Entity<AuditEntry>().HasIndex(a => new { a.CompanyId, a.At });

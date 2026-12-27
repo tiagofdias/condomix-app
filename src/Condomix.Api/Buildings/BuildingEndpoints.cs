@@ -22,7 +22,7 @@ public static class BuildingEndpoints
         {
             b.Id, b.Name, b.Address, b.City, b.Archived,
             hasRecords = db.Budgets.Any(x => x.BuildingId == b.Id) || db.Expenses.Any(x => x.BuildingId == b.Id) || db.BankTransactions.Any(x => x.BuildingId == b.Id) || db.ManualEntries.Any(x => x.BuildingId == b.Id) || db.Assemblies.Any(x => x.BuildingId == b.Id)
-                || db.Units.Any(u => u.BuildingId == b.Id && (db.Charges.Any(c => c.UnitId == u.Id) || db.Payments.Any(p => p.UnitId == u.Id))),
+                || db.Units.Any(u => u.BuildingId == b.Id && (db.Charges.Any(c => c.UnitId == u.Id) || db.Payments.Any(p => p.UnitId == u.Id) || db.DebtStatements.Any(s => s.UnitId == u.Id))),
             units = db.Units.Count(u => u.BuildingId == b.Id),
             permilage = db.Units.Where(u => u.BuildingId == b.Id).Sum(u => u.Permilage),
         }).ToListAsync());
@@ -53,10 +53,11 @@ public static class BuildingEndpoints
             var units = await db.Units.Where(u => u.BuildingId == id).ToListAsync();
             var ids = units.Select(u => u.Id).ToList();
             var used = await db.Budgets.AnyAsync(x => x.BuildingId == id) || await db.Expenses.AnyAsync(x => x.BuildingId == id) || await db.BankTransactions.AnyAsync(x => x.BuildingId == id) || await db.ManualEntries.AnyAsync(x => x.BuildingId == id) || await db.Assemblies.AnyAsync(x => x.BuildingId == id)
-                || await db.Charges.AnyAsync(c => ids.Contains(c.UnitId)) || await db.Payments.AnyAsync(p => ids.Contains(p.UnitId));
+                || await db.Charges.AnyAsync(c => ids.Contains(c.UnitId)) || await db.Payments.AnyAsync(p => ids.Contains(p.UnitId)) || await db.DebtStatements.AnyAsync(s => ids.Contains(s.UnitId));
             if (used) building.Archived = true;
             else
             {
+                db.RemoveRange(await db.InsurancePolicies.Where(x => x.BuildingId == id).ToListAsync());
                 db.RemoveRange(await db.Ownerships.Where(o => ids.Contains(o.UnitId)).ToListAsync());
                 db.RemoveRange(units);
                 db.Remove(building);

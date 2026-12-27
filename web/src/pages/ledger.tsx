@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, day, methods, money, parseNumber, thisYear, today, type Account, type Payment, type YearAccounts } from '../api'
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi } from '../ui'
+import { MyStatement } from './compliance'
 import { YearPicker } from './buildings'
 
 export function YearTable({ path }: { path: string }) {
@@ -56,7 +57,7 @@ export function MyAccounts() {
       {list.length === 0 && <p className="empty">Ainda não há frações em seu nome. Contacte a administração.</p>}
       {list.map(a => <article key={a.unitId}><header className="title"><div><h2>{a.unitLabel}, {a.buildingName}{!a.currentOwner && ' (vendida)'}</h2><Balance account={a} /></div></header>
         {a.dueNow > 0 && <dl className="pay"><div><dt>IBAN</dt><dd>{a.iban.replace(/(.{4})/g, '$1 ').trim()}</dd></div><div><dt>Escreva na descrição da transferência</dt><dd>{a.paymentReference}</dd></div></dl>}
-        <Movements account={a} /></article>)}
+        <Movements account={a} />{a.currentOwner && <MyStatement unit={a.unitId} />}</article>)}
       {buildings.map(([id, name]) => <section key={id}><header><h2>Contas de {name}</h2><YearPicker year={year} set={setYear} /></header><YearTable path={`/my/buildings/${id}/accounts/${year}`} /></section>)}</>
   }}</Loaded>
 }

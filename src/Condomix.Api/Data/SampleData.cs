@@ -61,6 +61,14 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
             new AgendaItem { AssemblyId = meeting.Id, Position = 3, Title = "Outros assuntos de interesse", Majority = Majority.None });
         await db.SaveChangesAsync();
         await ledger.AddExpense(new Expense { BuildingId = tiles.Id, SupplierId = suppliers[3].Id, Date = new DateOnly(year, 1, 2), DueDate = new DateOnly(year, 1, 31), Account = "6263", Description = "Seguro do edifício", Amount = 980m }, MoneyAccount.Bank);
+
+        // One owner is selling, and the policy is about to end.
+        var selling = await db.Units.Where(u => u.BuildingId == tiles.Id).OrderBy(u => u.Label).FirstAsync();
+        var seller = await db.Ownerships.SingleAsync(o => o.UnitId == selling.Id && o.To == null);
+        db.Add(new DebtStatement { UnitId = selling.Id, PersonId = seller.PersonId, RequestedOn = clock.Today.AddDays(-6) });
+        db.Add(new InsurancePolicy { BuildingId = tiles.Id, Coverage = Coverage.CommonParts, Insurer = "Seguros Exemplo", Number = "EX-1001", InsuredAmount = 350_000m, Until = clock.Today.AddDays(20) });
+        db.Add(new InsurancePolicy { BuildingId = tiles.Id, Coverage = Coverage.Unit, UnitId = selling.Id, Insurer = "Seguros Exemplo", Number = "EX-1002", InsuredAmount = 90_000m, Until = clock.Today.AddDays(200) });
+        await db.SaveChangesAsync();
     }
 
     private async Task<Building> AddBuilding(string name, string address, string city, decimal budget, (string Label, UnitType Type, int Permilage)[] units, List<Person> people, int year)

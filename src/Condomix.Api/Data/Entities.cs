@@ -249,6 +249,31 @@ public class Vote : CompanyRecord
     public VoteChoice Choice { get; set; }
 }
 
+/// <summary>The declaration of charges and debts that an owner needs to sell a unit (Civil Code, art. 1424-A).</summary>
+public class DebtStatement : CompanyRecord
+{
+    public Guid UnitId { get; set; }
+    public Guid PersonId { get; set; }
+    public DateOnly RequestedOn { get; set; }
+    public DateOnly? IssuedOn { get; set; }
+    /// <summary>What the declaration said on the day it was issued. It stays the same when debts are paid later.</summary>
+    public string? Content { get; set; }
+}
+
+public enum Coverage { WholeBuilding, CommonParts, Unit }
+
+/// <summary>A fire insurance policy. It is mandatory for the units and for the common parts.</summary>
+public class InsurancePolicy : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public Coverage Coverage { get; set; }
+    public Guid? UnitId { get; set; }
+    public string Insurer { get; set; } = "";
+    public string Number { get; set; } = "";
+    public decimal InsuredAmount { get; set; }
+    public DateOnly Until { get; set; }
+}
+
 public class BankTransaction : CompanyRecord
 {
     public Guid BuildingId { get; set; }
