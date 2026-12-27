@@ -1,5 +1,6 @@
 using Condomix.Api.Buildings;
 using Condomix.Api.Finance;
+using Condomix.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,6 +53,13 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
                 Account = account, Description = $"{description} {month:MM/yyyy}", Amount = amount,
             }, paid);
         }
+        var meeting = new Assembly { BuildingId = tiles.Id, Date = clock.Today.AddDays(18), Time = new TimeOnly(20, 30), Place = "Átrio do edifício", NoticeSentOn = clock.Today };
+        db.Add(meeting);
+        db.AddRange(
+            new AgendaItem { AssemblyId = meeting.Id, Position = 1, Title = "Aprovação das contas do ano anterior", Majority = Majority.Simple },
+            new AgendaItem { AssemblyId = meeting.Id, Position = 2, Title = "Pintura da fachada noutra cor", Majority = Majority.TwoThirds },
+            new AgendaItem { AssemblyId = meeting.Id, Position = 3, Title = "Outros assuntos de interesse", Majority = Majority.None });
+        await db.SaveChangesAsync();
         await ledger.AddExpense(new Expense { BuildingId = tiles.Id, SupplierId = suppliers[3].Id, Date = new DateOnly(year, 1, 2), DueDate = new DateOnly(year, 1, 31), Account = "6263", Description = "Seguro do edifício", Amount = 980m }, MoneyAccount.Bank);
     }
 

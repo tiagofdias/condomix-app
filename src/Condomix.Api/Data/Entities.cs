@@ -1,3 +1,4 @@
+using Condomix.Domain;
 using Microsoft.AspNetCore.Identity;
 
 namespace Condomix.Api.Data;
@@ -193,6 +194,59 @@ public class ClosedYear : CompanyRecord
 {
     public Guid BuildingId { get; set; }
     public int Year { get; set; }
+}
+
+/// <summary>When too few owners come, the law sets a second call for the week after. It can also be 30 minutes later.</summary>
+public enum SecondCall { WeekLater, HalfHourLater }
+
+/// <summary>An owners' meeting: first a draft, then the notice is sent, and at the end the minutes are closed.</summary>
+public class Assembly : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public DateOnly Date { get; set; }
+    public TimeOnly Time { get; set; }
+    public string Place { get; set; } = "";
+    public string? OnlineLink { get; set; }
+    public SecondCall SecondCall { get; set; }
+    public DateOnly? NoticeSentOn { get; set; }
+    public bool HeldOnSecondCall { get; set; }
+    public string? Chair { get; set; }
+    /// <summary>The day the minutes were read and approved. Nothing about the meeting changes after it.</summary>
+    public DateOnly? ClosedOn { get; set; }
+
+    public DateOnly HeldOn => HeldOnSecondCall && SecondCall == SecondCall.WeekLater ? Date.AddDays(7) : Date;
+}
+
+public class AgendaItem : CompanyRecord
+{
+    public Guid AssemblyId { get; set; }
+    public int Position { get; set; }
+    public string Title { get; set; } = "";
+    public Majority Majority { get; set; }
+    /// <summary>What was discussed and decided, for the minutes.</summary>
+    public string Notes { get; set; } = "";
+}
+
+public enum Presence { Absent, Present, Represented }
+
+/// <summary>A copy of each unit's owner and share on the day of the meeting.</summary>
+public class Attendance : CompanyRecord
+{
+    public Guid AssemblyId { get; set; }
+    public Guid UnitId { get; set; }
+    public Guid PersonId { get; set; }
+    public decimal Permilage { get; set; }
+    public Presence Presence { get; set; }
+    public string? Representative { get; set; }
+    /// <summary>The day an absent owner received the decisions.</summary>
+    public DateOnly? InformedOn { get; set; }
+}
+
+public class Vote : CompanyRecord
+{
+    public Guid AgendaItemId { get; set; }
+    public Guid UnitId { get; set; }
+    public VoteChoice Choice { get; set; }
 }
 
 public class BankTransaction : CompanyRecord

@@ -46,6 +46,10 @@ section > header, .title { display: flex; flex-wrap: wrap; justify-content: spac
 
 .field { display: grid; gap: .3rem; max-width: 28rem; } .field label { font-weight: 600; }
 input:not([type=checkbox]), select { font: inherit; color: inherit; width: 100%; min-height: 2.75rem; padding: .5rem .7rem; background: #fff; border: 1.5px solid #7C89A8; border-radius: 3px; }
+textarea { font: inherit; color: inherit; width: 100%; padding: .5rem .7rem; background: #fff; border: 1.5px solid #7C89A8; border-radius: 3px; resize: vertical; } .field.wide { max-width: 44rem; }
+.agenda { display: grid; gap: 1rem; padding: 0; margin: 0; border: 0; min-width: 0; } .agenda legend { padding: 0; font-weight: 700; font-size: 1.1rem; } .point { display: grid; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--grout); } .point button { justify-self: start; }
+.document { max-width: 44rem; padding-top: 0; border: 0; } .document ol { display: grid; gap: .6rem; padding-left: 1.4rem; margin: 0; } .document p { max-width: none; } .slip { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1.5px dashed var(--quiet); }
+.signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; } .signatures .signature { width: auto !important; }
 .actions select { width: auto; max-width: 15rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; } .check { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; } .check input { width: 1.2rem; height: 1.2rem; }
 form { display: grid; gap: 1rem; } form > button { justify-self: start; }
@@ -90,5 +94,5 @@ tfoot th, tfoot td { font-weight: 700; } tr.more td { border: 0; padding-top: 0;
   .buildings a { grid-template-columns: 1fr; } .top nav { order: 3; flex-basis: 100%; overflow-x: auto; } .top > button { margin-left: auto; }
   .facade tbody th { min-width: 6.5rem; padding-right: .5rem; }
 }
-@media print { .top, .noprint, .skip { display: none; } .receipt { border: 0; } section { break-inside: avoid; } #content { padding: 0; max-width: none; } :root { font-size: 11pt; } }
+@media print { .top, .noprint, .skip { display: none; } .receipt { border: 0; } section { break-inside: avoid; } .document section { break-inside: auto; } .document .stack { break-inside: avoid; } h2, h3 { break-after: avoid; } .signature { break-inside: avoid; } #content { padding: 0; max-width: none; } :root { font-size: 11pt; } }
 @page { margin: 16mm; }
