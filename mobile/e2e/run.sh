@@ -19,7 +19,7 @@ for f in 0*.yaml; do flow "${f%.yaml}"; done
 adb shell input keyevent KEYCODE_HOME
 psql "$DATABASE" -c "INSERT INTO \"Announcements\" SELECT (json_populate_record(a, json_build_object('Id', gen_random_uuid(), 'Title', 'Lift stopped'))).* FROM \"Announcements\" a WHERE a.\"Title\" = 'Cleaning the gutters'"
 adb shell am kill pt.condomix.app
-adb shell dumpsys jobscheduler | grep -oP 'JOB (\S+:)?#u0a\d+/\d+: .*pt\.condomix\.app.*' | sort -u | tee /dev/stderr | sed -nE 's/^JOB (([^ ]+):)?#u0a[0-9]+\/([0-9]+):.*/\2 \3/p' | while read -r space job; do adb shell cmd jobscheduler run -f ${job:+-n "$space"} pt.condomix.app "${job:-$space}" < /dev/null; done
+adb shell dumpsys jobscheduler | grep -oP 'JOB (\S+:)?#?u0a\d+/\d+: .*pt\.condomix\.app.*' | sort -u | tee /dev/stderr | sed -nE 's/^JOB (([^ ]+):)?#?u0a[0-9]+\/([0-9]+):.*/\2 \3/p' | while read -r space job; do adb shell cmd jobscheduler run -f ${job:+-n "$space"} pt.condomix.app "${job:-$space}" < /dev/null; done
 sleep 20
 adb shell cmd statusbar expand-notifications
 flow 10-notice
