@@ -1,0 +1,68 @@
+name: Android app
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: condomix, POSTGRES_PASSWORD: condomix, POSTGRES_DB: condomix }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U condomix" --health-interval 5s --health-retries 10
+    env:
+      # An app that only this test uses, for the emulator and the server beside it.
+      CONDOMIX_TEST: 1
+      EXPO_PUBLIC_SERVER: http://10.0.2.2:5080
+      EXPO_NO_TELEMETRY: 1
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_VERSION: 2.14.0
+      DATABASE: postgres://condomix:condomix@localhost/condomix
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache@v4
+        with: { path: "~/.gradle/caches\n~/.gradle/wrapper", key: "gradle-${{ hashFiles('mobile/package-lock.json') }}" }
+      - name: Build the app
+        working-directory: mobile
+        run: |
+          npm ci
+          CI=1 npx expo prebuild --platform android --clean --no-install
+          cd android && ./gradlew :app:assembleRelease
+      - name: Start the server with its pages
+        run: |
+          (cd web && npm ci && npm run build)
+          dotnet build src/Condomix.Api
+          Demo=true nohup dotnet run --no-build --project src/Condomix.Api --urls http://localhost:5080 > server.log 2>&1 &
+          curl --fail --retry 60 --retry-delay 2 --retry-all-errors http://localhost:5080/health
+      - name: Get the test tool
+        run: |
+          curl --fail --silent --location --output maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          unzip -q maestro.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Use the app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: adb install mobile/android/app/build/outputs/apk/release/app-release.apk && mobile/e2e/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-test, path: "mobile/e2e/result\nserver.log" }

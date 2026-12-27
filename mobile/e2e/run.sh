@@ -1,0 +1,21 @@
+#!/bin/bash
+# Tests the installed app on a running emulator, with the server and its database on the same computer.
+set -u
+cd "$(dirname "$0")"
+mkdir -p result
+failed=0
+flow() { (cd result && maestro test --format junit --output "$1.xml" --debug-output "debug-$1" "../$1.yaml") || { failed=1; adb exec-out screencap -p > "result/failed-$1.png"; }; }
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb logcat -c
+flow 1-owner; flow 2-offline; flow 3-staff
+# Another announcement, written while the app is closed. Then the phone does its regular check now.
+adb shell input keyevent KEYCODE_HOME
+psql "$DATABASE" -c "INSERT INTO \"Announcements\" SELECT (json_populate_record(a, json_build_object('Id', gen_random_uuid(), 'Title', 'Lift stopped'))).* FROM \"Announcements\" a WHERE a.\"Title\" = 'Water off'"
+adb shell am kill pt.condomix.app
+adb shell dumpsys jobscheduler pt.condomix.app | grep -oP 'JOB #u0a\d+/\K\d+' | sort -u | while read -r job; do adb shell cmd jobscheduler run -f pt.condomix.app "$job" < /dev/null; done
+sleep 20
+flow 4-notice
+adb shell locksettings set-pin 1111
+flow 5-lock
+adb logcat -d > result/logcat.txt
+exit $failed

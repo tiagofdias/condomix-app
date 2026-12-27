@@ -1,0 +1,55 @@
+# What the management does at a building.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: Account, timeout: 60000 }
+- tapOn: Account
+- extendedWaitUntil: { visible: See it as the management, timeout: 30000 }
+- tapOn: See it as the management
+- extendedWaitUntil: { visible: Edifício dos Azulejos, timeout: 60000 }
+- takeScreenshot: 18-buildings
+- tapOn: Edifício dos Azulejos
+- extendedWaitUntil: { visible: Broken window, timeout: 60000 }
+- takeScreenshot: 19-building
+- tapOn: { text: Answer, below: Broken window, index: 0 }
+- tapOn: Solved
+- scrollUntilVisible: { element: Save answer }
+- tapOn: { text: Answer, above: Save answer, index: 0 }
+- inputText: Fixed today
+- hideKeyboard
+- scrollUntilVisible: { element: Save answer }
+- takeScreenshot: 20-answer
+- tapOn: Save answer
+- extendedWaitUntil: { visible: Fixed today, timeout: 60000 }
+- scrollUntilVisible: { element: Maintenance, direction: UP }
+- tapOn: Maintenance
+- extendedWaitUntil: { visible: Lift inspection, timeout: 30000 }
+- takeScreenshot: 21-maintenance
+- tapOn: { text: Record as done, below: Lift inspection, index: 0 }
+- tapOn: Note \(optional\)
+- inputText: All good
+- hideKeyboard
+- tapOn: { text: Record as done, below: "Photo \\(optional\\)" }
+- extendedWaitUntil: { visible: ".*All good", timeout: 60000 }
+- scrollUntilVisible: { element: "Fees, accounts and units", direction: UP }
+- tapOn: Fees, accounts and units
+- extendedWaitUntil: { visible: ".*(Balance|Charges|Ledger|Accounting).*", timeout: 40000, optional: true }
+- takeScreenshot: 22-office
+- tapOn: { text: "Navigate up|Back|.*Back.*", optional: true }
+- extendedWaitUntil: { visible: Announcements, timeout: 30000 }
+- tapOn: Announcements
+- tapOn: New announcement
+- tapOn: Title
+- inputText: Water off
+- tapOn: Text
+- inputText: Tomorrow morning
+- hideKeyboard
+- scrollUntilVisible: { element: Publish announcement }
+- tapOn: Publish announcement
+- extendedWaitUntil: { visible: Water off, timeout: 60000 }
+- takeScreenshot: 23-announcements
+- back
+- tapOn: Account
+- tapOn: See it as an owner
+- extendedWaitUntil: { visible: Water off, timeout: 60000 }
+- takeScreenshot: 24-owner-again

@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+# Made by "expo prebuild" from app.config.ts
+/android/
+/ios/
+# The key that signs the app must never be published.
+*.jks
+*.keystore
+*.apk
+e2e/result/
