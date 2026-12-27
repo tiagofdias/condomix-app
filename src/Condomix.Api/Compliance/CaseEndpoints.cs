@@ -23,8 +23,8 @@ public static class CaseEndpoints
         building.MapPost("/cases/{item:guid}/events", async (Guid id, Guid item, EventInput body, AppDb db, LisbonClock clock) =>
         {
             if (await Find(db, id, item) is null) return Results.NotFound();
-            if (string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva o que aconteceu.");
-            if (body.Date > clock.Today) return Problem("A data não pode ser no futuro.");
+            if (string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva o que aconteceu.", "Write what happened.");
+            if (body.Date > clock.Today) return Problem("A data não pode ser no futuro.", "The date cannot be in the future.");
             db.Add(new CaseEvent { LegalCaseId = item, Date = body.Date, Text = body.Text.Trim() });
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -32,7 +32,7 @@ public static class CaseEndpoints
         building.MapPost("/cases/{item:guid}/informed", async (Guid id, Guid item, InformedInput body, AppDb db, LisbonClock clock) =>
         {
             if (await Find(db, id, item) is not { } found) return Results.NotFound();
-            if (body.On > clock.Today || body.On < found.StartedOn) return Problem("A data do aviso tem de ficar entre o início do processo e hoje.");
+            if (body.On > clock.Today || body.On < found.StartedOn) return Problem("A data do aviso tem de ficar entre o início do processo e hoje.", "The date must be between the start of the case and today.");
             found.InformedOn = body.On;
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -49,11 +49,11 @@ public static class CaseEndpoints
 
     private static async Task<IResult> Save(AppDb db, LisbonClock clock, LegalCase item, CaseInput body, bool isNew)
     {
-        if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o assunto do processo.");
-        if (body.StartedOn > clock.Today || body.ClosedOn > clock.Today) return Problem("A data não pode ser no futuro.");
-        if (body.ClosedOn < body.StartedOn) return Problem("O processo não pode acabar antes de começar.");
-        if (body.UnitId is null != body.PersonId is null) return Problem("Escolha a fração e o devedor.");
-        if (body.UnitId is { } unit && !await db.Ownerships.AnyAsync(o => o.UnitId == unit && o.PersonId == body.PersonId && db.Units.Any(u => u.Id == unit && u.BuildingId == item.BuildingId))) return Problem("Escolha a fração e o devedor.");
+        if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o assunto do processo.", "Write the subject of the case.");
+        if (body.StartedOn > clock.Today || body.ClosedOn > clock.Today) return Problem("A data não pode ser no futuro.", "The date cannot be in the future.");
+        if (body.ClosedOn < body.StartedOn) return Problem("O processo não pode acabar antes de começar.", "The case cannot end before it starts.");
+        if (body.UnitId is null != body.PersonId is null) return Problem("Escolha a fração e o devedor.", "Choose the unit and the debtor.");
+        if (body.UnitId is { } unit && !await db.Ownerships.AnyAsync(o => o.UnitId == unit && o.PersonId == body.PersonId && db.Units.Any(u => u.Id == unit && u.BuildingId == item.BuildingId))) return Problem("Escolha a fração e o devedor.", "Choose the unit and the debtor.");
         (item.Kind, item.Title, item.Number, item.Court, item.StartedOn, item.ClosedOn, item.Confidential, item.UnitId, item.PersonId) =
             (body.Kind, body.Title.Trim(), Clean(body.Number), Clean(body.Court), body.StartedOn, body.ClosedOn, body.Confidential, body.UnitId, body.PersonId);
         if (isNew) db.Add(item);

@@ -1,6 +1,6 @@
 # Condomix
 
-Condominium management for small administration companies and their owners. The app is in Portuguese (pt-PT).
+Condominium management for small administration companies and their owners. The app is in Portuguese (pt-PT) and in English.
 
 - **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, suppliers and invoices, debts with the legal deadline, and yearly accounts.
 - **Selling a unit**: the declaration of charges and debts that the law gives 10 days to issue. Owners can ask for it in their account.
@@ -28,7 +28,7 @@ dotnet run --project src/Condomix.Api -- migrate sample   # creates the tables a
 dotnet run --project src/Condomix.Api                     # http://localhost:5080
 ```
 
-The sample accounts are `admin@exemplo.pt` and `condomino@exemplo.pt`, both with the password `condomix-exemplo`. Never load the sample data on a public address.
+The sample accounts are `admin@exemplo.pt` and `condomino@exemplo.pt`, both with the password `condomix-exemplo`. Add `en` after `sample` for invented data in English. Never load the sample data on a public address.
 
 While working on the pages, run `npm run dev` in `web/` next to the API.
 
@@ -80,6 +80,7 @@ Rules to keep:
 
 - **Companies never mix.** Each record has a `CompanyId`. The app filters by it, and PostgreSQL checks it again with row-level security. A new table needs its own rules in its migration; a test fails without them. The database address has to be direct, never a transaction pooler.
 - **Money records are only added.** Corrections are opposite records. The app's database role cannot change or delete them.
+- **Two languages, Portuguese first.** Pages write their text as `` t`Texto em português` `` and `web/src/english.ts` holds the English, which the build checks. The server picks between both with `Language.Say`. What goes into the records, and the meeting notice sent by email, is always in Portuguese.
 - **The books are worked out, not stored.** `Accounting.Journal` builds them from quotas, payments, invoices and manual entries, so they cannot disagree with the rest of the app. The account numbers follow the Portuguese SNC, which has no official plan for condominiums: ask an accountant to confirm them.
 - **Personal data can be copied and erased.** A new table that points to a person has to be added to `PrivacyEndpoints`, in the copy and in the check for records to keep. Update the privacy page when the app starts to use data in a new way.
 - **Notices by email need proof.** The law only allows them for owners who asked for it in an earlier meeting, and each owner has to confirm. The staff choose who, and `NoticeDelivery` keeps both dates.

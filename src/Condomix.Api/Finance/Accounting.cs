@@ -1,6 +1,7 @@
 using Condomix.Api.Data;
 using Condomix.Domain;
 using Microsoft.EntityFrameworkCore;
+using static Condomix.Domain.Language;
 
 namespace Condomix.Api.Finance;
 
@@ -36,7 +37,7 @@ public class Accounting(AppDb db, AccountViews views)
         foreach (var p in await db.Payments.Where(p => units.Keys.Contains(p.UnitId) && p.Date < end).ToListAsync())
         {
             var party = Party(p.UnitId, p.PersonId);
-            journal.Add(new(p.Date, "payment", p.Id, p.Amount < 0 ? $"Anulação de recebimento, registo {p.ReceiptNumber}" : $"Recebimento, recibo {p.ReceiptNumber}",
+            journal.Add(new(p.Date, "payment", p.Id, p.Amount < 0 ? Say($"Anulação de recebimento, registo {p.ReceiptNumber}", $"Reversal of payment received, record {p.ReceiptNumber}") : Say($"Recebimento, recibo {p.ReceiptNumber}", $"Payment received, receipt {p.ReceiptNumber}"),
                 [Books.Debit(p.Method == PaymentMethod.Cash ? ChartOfAccounts.Cash : ChartOfAccounts.Bank, p.Amount, party), Books.Credit(ChartOfAccounts.Owners, p.Amount, party)]));
         }
 
@@ -47,14 +48,14 @@ public class Accounting(AppDb db, AccountViews views)
             var lines = new List<JournalLine> { Books.Debit(x.Account, x.Amount, party), Books.Credit(ChartOfAccounts.Suppliers, x.Amount, party) };
             // The fund covers this cost, so it does not count against the year's result.
             if (x.PaidFromReserve) lines.AddRange([Books.Debit(ChartOfAccounts.ReserveFund, x.Amount), Books.Credit(ChartOfAccounts.ReserveUsed, x.Amount)]);
-            journal.Add(new(x.Date, "expense", x.Id, x.InvoiceNumber is null ? x.Description : $"{x.Description}, fatura {x.InvoiceNumber}", lines));
+            journal.Add(new(x.Date, "expense", x.Id, x.InvoiceNumber is null ? x.Description : Say($"{x.Description}, fatura {x.InvoiceNumber}", $"{x.Description}, invoice {x.InvoiceNumber}"), lines));
         }
         foreach (var p in await db.ExpensePayments.Where(p => expenses.Keys.Contains(p.ExpenseId) && p.Date < end).ToListAsync())
         {
             var x = expenses[p.ExpenseId];
             var account = p.Account switch { MoneyAccount.Bank => ChartOfAccounts.Bank, MoneyAccount.Reserve => ChartOfAccounts.ReserveBank, _ => ChartOfAccounts.Cash };
             var party = suppliers[x.SupplierId];
-            journal.Add(new(p.Date, "expensePayment", p.Id, $"{(p.Amount < 0 ? "Anulação de pagamento" : "Pagamento")}: {x.Description}", [Books.Debit(ChartOfAccounts.Suppliers, p.Amount, party), Books.Credit(account, p.Amount, party)]));
+            journal.Add(new(p.Date, "expensePayment", p.Id, $"{(p.Amount < 0 ? Say("Anulação de pagamento", "Reversal of payment") : Say("Pagamento", "Payment"))}: {x.Description}", [Books.Debit(ChartOfAccounts.Suppliers, p.Amount, party), Books.Credit(account, p.Amount, party)]));
         }
 
         var manual = await db.ManualEntries.Where(m => m.BuildingId == buildingId && m.Date < end).ToListAsync();

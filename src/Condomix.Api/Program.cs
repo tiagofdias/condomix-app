@@ -47,7 +47,7 @@ services.AddIdentityCore<AppUser>(options =>
     })
     .AddEntityFrameworkStores<AppDb>().AddSignInManager().AddDefaultTokenProviders()
     .AddTokenProvider<PasswordLinks>(PasswordLinks.Provider)
-    .AddClaimsPrincipalFactory<ClaimsFactory>().AddErrorDescriber<PortugueseErrors>();
+    .AddClaimsPrincipalFactory<ClaimsFactory>().AddErrorDescriber<AccountErrors>();
 services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(7));
 if (builder.Configuration["Passkeys:Domain"] is { Length: > 0 } domain)
     services.Configure<IdentityPasskeyOptions>(o => o.ServerDomain = domain);
@@ -109,6 +109,12 @@ app.Use(async (context, next) =>
     if (changes && from is not ("" or "same-origin")) { context.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
     await next();
 });
+// The web app says which language it is in. A plain download link can only say it in its address.
+app.Use(async (context, next) =>
+{
+    Language.Set(context.Request.Query["lang"].ToString() is { Length: > 0 } asked ? asked : context.Request.Headers.AcceptLanguage.ToString());
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
@@ -138,6 +144,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 if (args.Contains("migrate") || app.Configuration.GetValue<bool>("MigrateOnStart")) await Migrate(app.Services);
+Language.Set(args.Contains("en") ? "en" : null);
 if (args.Contains("sample")) await using (var scope = app.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<SampleData>().Create();
 if (args.Contains("migrate") || args.Contains("sample")) return;
 // For an administrator who forgot the password and has nobody else to ask.

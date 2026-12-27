@@ -5,6 +5,7 @@ using Condomix.Api.Documents;
 using Condomix.Api.Finance;
 using Microsoft.EntityFrameworkCore;
 using static Condomix.Api.Auth.AuthEndpoints;
+using static Condomix.Domain.Language;
 
 namespace Condomix.Api.Upkeep;
 
@@ -35,7 +36,7 @@ public static class UpkeepEndpoints
         building.MapPost("/incidents/{incident:guid}/answer", async (Guid id, Guid incident, AnswerInput body, AppDb db, LisbonClock clock) =>
         {
             if (await db.Incidents.SingleOrDefaultAsync(i => i.Id == incident && i.BuildingId == id) is not { } found) return Results.NotFound();
-            if (string.IsNullOrWhiteSpace(body.Text) && body.Status == found.Status) return Problem("Escreva uma resposta ou mude o estado.");
+            if (string.IsNullOrWhiteSpace(body.Text) && body.Status == found.Status) return Problem("Escreva uma resposta ou mude o estado.", "Write an answer or change the status.");
             if (body.Status != found.Status) (found.Status, found.SolvedOn) = (body.Status, body.Status == IncidentStatus.Solved ? clock.Today : null);
             if (!string.IsNullOrWhiteSpace(body.Text)) db.Add(new IncidentNote { IncidentId = incident, Date = clock.Today, Text = body.Text.Trim(), FromStaff = true });
             await db.SaveChangesAsync();
@@ -62,7 +63,7 @@ public static class UpkeepEndpoints
             if (await db.MaintenanceTasks.SingleOrDefaultAsync(t => t.Id == task && t.BuildingId == id) is not { } found) return Results.NotFound();
             var form = await DocumentEndpoints.ReadForm(request);
             var date = DocumentEndpoints.ReadDate(form);
-            if (date > clock.Today) return Problem("A data não pode ser no futuro.");
+            if (date > clock.Today) return Problem("A data não pode ser no futuro.", "The date cannot be in the future.");
             var record = new MaintenanceRecord { MaintenanceTaskId = task, DoneOn = date, Note = form["note"].ToString().Trim() is { Length: > 0 } note ? note : null };
             if (form.Files["file"] is { Length: > 0 } file) record.DocumentId = (await DocumentEndpoints.Add(db, id, file, $"{found.Title}, {date:dd/MM/yyyy}", DocumentCategory.Other, date, false)).Id;
             db.Add(record);
@@ -75,8 +76,8 @@ public static class UpkeepEndpoints
         building.MapGet("/announcements", (Guid id, AppDb db) => Announcements(db, db.Announcements.Where(a => a.BuildingId == id)));
         building.MapPost("/announcements", async (Guid id, AnnouncementInput body, ClaimsPrincipal user, AppDb db, LisbonClock clock, CompanyMail mail) =>
         {
-            if (string.IsNullOrWhiteSpace(body.Title) || string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva o título e o texto do aviso.");
-            if (body.Until < clock.Today) return Problem("A data final não pode ser no passado.");
+            if (string.IsNullOrWhiteSpace(body.Title) || string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva o título e o texto do aviso.", "Write the title and the text of the announcement.");
+            if (body.Until < clock.Today) return Problem("A data final não pode ser no passado.", "The end date cannot be in the past.");
             db.Add(new Announcement { BuildingId = id, Title = body.Title.Trim(), Text = body.Text.Trim(), PublishedOn = clock.Today, Until = body.Until });
             if (!body.Email) { await db.SaveChangesAsync(); return Results.Ok(new { emailed = 0, failed = Array.Empty<string>() }); }
             var building = await db.Buildings.SingleAsync(b => b.Id == id);
@@ -114,15 +115,15 @@ public static class UpkeepEndpoints
             var form = await DocumentEndpoints.ReadForm(request);
             if (!Guid.TryParse(form["building"], out var building) || !await Buildings(db, user).AnyAsync(b => b.Id == building && !b.Archived)) return Results.NotFound();
             // Photos take space in the free database, so one account cannot send them without end.
-            if (await db.Incidents.CountAsync(i => i.PersonId == person && i.Status != IncidentStatus.Solved) >= OpenIncidentsPerPerson) return Problem("Já tem muitas ocorrências por resolver. Espere pela resposta da administração.");
+            if (await db.Incidents.CountAsync(i => i.PersonId == person && i.Status != IncidentStatus.Solved) >= OpenIncidentsPerPerson) return Problem("Já tem muitas ocorrências por resolver. Espere pela resposta da administração.", "You already have many open issues. Wait for the management to answer.");
             return await Report(db, clock, building, person, form);
         });
         mine.MapPost("/incidents/{incident:guid}/notes", async (Guid incident, NoteInput body, ClaimsPrincipal user, AppDb db, LisbonClock clock) =>
         {
             var person = user.PersonId();
             if (await db.Incidents.SingleOrDefaultAsync(i => i.Id == incident && i.PersonId == person) is not { } found) return Results.NotFound();
-            if (string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva a mensagem.");
-            if (found.Status == IncidentStatus.Solved) return Problem("Esta ocorrência está resolvida. Comunique uma nova.");
+            if (string.IsNullOrWhiteSpace(body.Text)) return Problem("Escreva a mensagem.", "Write the message.");
+            if (found.Status == IncidentStatus.Solved) return Problem("Esta ocorrência está resolvida. Comunique uma nova.", "This issue is solved. Report a new one.");
             db.Add(new IncidentNote { IncidentId = incident, Date = clock.Today, Text = body.Text.Trim() });
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -138,9 +139,9 @@ public static class UpkeepEndpoints
     private static async Task<IResult> Report(AppDb db, LisbonClock clock, Guid building, Guid? person, IFormCollection form)
     {
         var (title, description) = (form["title"].ToString().Trim(), form["description"].ToString().Trim());
-        if (title.Length == 0) return Problem("Escreva o que se passa.");
+        if (title.Length == 0) return Problem("Escreva o que se passa.", "Write what the problem is.");
         var incident = new Incident { BuildingId = building, PersonId = person, Title = title, Description = description, ReportedOn = clock.Today };
-        if (form.Files["file"] is { Length: > 0 } file) incident.DocumentId = (await DocumentEndpoints.Add(db, building, file, $"Ocorrência: {title}", DocumentCategory.Other, clock.Today, false)).Id;
+        if (form.Files["file"] is { Length: > 0 } file) incident.DocumentId = (await DocumentEndpoints.Add(db, building, file, Say($"Ocorrência: {title}", $"Issue: {title}"), DocumentCategory.Other, clock.Today, false)).Id;
         db.Add(incident);
         await db.SaveChangesAsync();
         return Results.NoContent();
@@ -148,9 +149,9 @@ public static class UpkeepEndpoints
 
     private static async Task<IResult> SaveTask(AppDb db, MaintenanceTask task, TaskInput body, bool isNew)
     {
-        if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o que é preciso fazer.");
-        if (body.EveryMonths is < 1 or > 240) return Problem("Escreva de quantos em quantos meses se repete, entre 1 e 240.");
-        if (body.SupplierId is { } supplier && !await db.Suppliers.AnyAsync(s => s.Id == supplier)) return Problem("Escolha o fornecedor.");
+        if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o que é preciso fazer.", "Write what needs to be done.");
+        if (body.EveryMonths is < 1 or > 240) return Problem("Escreva de quantos em quantos meses se repete, entre 1 e 240.", "Write how many months it takes to repeat, between 1 and 240.");
+        if (body.SupplierId is { } supplier && !await db.Suppliers.AnyAsync(s => s.Id == supplier)) return Problem("Escolha o fornecedor.", "Choose the supplier.");
         (task.Title, task.EveryMonths, task.NextOn, task.Stopped, task.SupplierId) = (body.Title.Trim(), body.EveryMonths, body.NextOn, body.Stopped, body.SupplierId);
         if (isNew) db.Add(task);
         await db.SaveChangesAsync();

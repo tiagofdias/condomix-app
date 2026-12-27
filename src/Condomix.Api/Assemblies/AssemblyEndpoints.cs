@@ -45,7 +45,7 @@ public static class AssemblyEndpoints
         one.MapPut("/", async (Guid id, AssemblyInput body, AppDb db) =>
         {
             var assembly = await db.Assemblies.SingleAsync(a => a.Id == id);
-            if (assembly.NoticeSentOn is not null) throw new DomainException("A convocatória já foi enviada. Para a mudar, anule esta assembleia e marque outra.");
+            if (assembly.NoticeSentOn is not null) throw new DomainException("A convocatória já foi enviada. Para a mudar, anule esta assembleia e marque outra.", "The notice has already been sent. To change it, cancel this meeting and schedule another.");
             db.RemoveRange(await db.AgendaItems.Where(i => i.AssemblyId == id).ToListAsync());
             Apply(assembly, body, db);
             await db.SaveChangesAsync();
@@ -54,9 +54,9 @@ public static class AssemblyEndpoints
         one.MapPost("/send", async (Guid id, SendInput body, AppDb db, LisbonClock clock) =>
         {
             var assembly = await db.Assemblies.SingleAsync(a => a.Id == id);
-            if (assembly.NoticeSentOn is not null) throw new DomainException("A convocatória já foi enviada.");
-            if (body.SentOn > clock.Today) throw new DomainException("A data de envio não pode ser no futuro.");
-            if (body.SentOn >= assembly.Date) throw new DomainException("A convocatória tem de ser enviada antes da assembleia.");
+            if (assembly.NoticeSentOn is not null) throw new DomainException("A convocatória já foi enviada.", "The notice has already been sent.");
+            if (body.SentOn > clock.Today) throw new DomainException("A data de envio não pode ser no futuro.", "The sending date cannot be in the future.");
+            if (body.SentOn >= assembly.Date) throw new DomainException("A convocatória tem de ser enviada antes da assembleia.", "The notice must be sent before the meeting.");
             assembly.NoticeSentOn = body.SentOn;
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -75,15 +75,15 @@ public static class AssemblyEndpoints
         one.MapPost("/email", async (Guid id, EmailInput body, ClaimsPrincipal user, AppDb db, LisbonClock clock, CompanyMail mail) =>
         {
             var assembly = await Open(db, id);
-            if (assembly.Date <= clock.Today) throw new DomainException("A convocatória tem de ser enviada antes da assembleia.");
+            if (assembly.Date <= clock.Today) throw new DomainException("A convocatória tem de ser enviada antes da assembleia.", "The notice must be sent before the meeting.");
             var building = await db.Buildings.SingleAsync(b => b.Id == assembly.BuildingId);
             var people = await Owners(db, building.Id).Where(p => body.People.Contains(p.Id) && p.Email != null && !db.NoticeDeliveries.Any(d => d.AssemblyId == id && d.PersonId == p.Id)).ToListAsync();
-            if (people.Count == 0) throw new DomainException("Escolha quem recebe a convocatória por e-mail.");
+            if (people.Count == 0) throw new DomainException("Escolha quem recebe a convocatória por e-mail.", "Choose who receives the notice by email.");
             var items = await db.AgendaItems.Where(i => i.AssemblyId == id).OrderBy(i => i.Position).ToListAsync();
             var company = await db.Companies.Select(c => c.Name).SingleAsync();
             var failed = await mail.Send([.. people.Select(p => new Recipient(p.Email!, p.Name))], $"Convocatória: assembleia de {assembly.Date:dd/MM/yyyy}, {building.Name}", NoticeText(assembly, building, items, company, mail.Link("/assembleias")), user.UserId());
             var sent = people.Where(p => !failed.Contains(new Recipient(p.Email!, p.Name))).ToList();
-            if (sent.Count == 0) throw new DomainException("Não foi possível enviar os e-mails. Tente novamente mais tarde.");
+            if (sent.Count == 0) throw new DomainException("Não foi possível enviar os e-mails. Tente novamente mais tarde.", "Could not send the emails. Try again later.");
             db.AddRange(sent.Select(p => new NoticeDelivery { AssemblyId = id, PersonId = p.Id, SentOn = clock.Today }));
             assembly.NoticeSentOn ??= clock.Today;
             await db.SaveChangesAsync();
@@ -92,7 +92,7 @@ public static class AssemblyEndpoints
         one.MapPost("/confirmed", async (Guid id, ConfirmedInput body, AppDb db, LisbonClock clock) =>
         {
             if (await db.NoticeDeliveries.SingleOrDefaultAsync(d => d.AssemblyId == id && d.PersonId == body.PersonId) is not { } delivery) return Results.NotFound();
-            if (body.On > clock.Today || body.On < delivery.SentOn) throw new DomainException("A data tem de ser entre o dia do envio e hoje.");
+            if (body.On > clock.Today || body.On < delivery.SentOn) throw new DomainException("A data tem de ser entre o dia do envio e hoje.", "The date must be between the day it was sent and today.");
             delivery.ConfirmedOn = body.On;
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -114,11 +114,11 @@ public static class AssemblyEndpoints
         one.MapPut("/attendance", async (Guid id, AttendanceInput body, AppDb db, LisbonClock clock) =>
         {
             var assembly = await Open(db, id);
-            if (assembly.NoticeSentOn is null) throw new DomainException("Registe primeiro o envio da convocatória.");
+            if (assembly.NoticeSentOn is null) throw new DomainException("Registe primeiro o envio da convocatória.", "First record that the notice was sent.");
             assembly.HeldOnSecondCall = body.SecondCall;
-            if (assembly.HeldOn > clock.Today) throw new DomainException("A assembleia ainda não aconteceu.");
+            if (assembly.HeldOn > clock.Today) throw new DomainException("A assembleia ainda não aconteceu.", "The meeting has not taken place yet.");
             var units = await db.Units.Where(u => u.BuildingId == assembly.BuildingId).ToListAsync();
-            if (units.Sum(u => u.Permilage) != 1000) throw new DomainException("As permilagens das frações têm de somar 1000.");
+            if (units.Sum(u => u.Permilage) != 1000) throw new DomainException("As permilagens das frações têm de somar 1000.", "The shares of the units must add up to 1000.");
             var ids = units.Select(u => u.Id).ToList();
             var owners = await db.Ownerships.Where(o => ids.Contains(o.UnitId) && o.From <= assembly.HeldOn && (o.To == null || o.To > assembly.HeldOn)).ToDictionaryAsync(o => o.UnitId, o => o.PersonId);
             var old = await db.Attendances.Where(a => a.AssemblyId == id).ToListAsync();
@@ -131,10 +131,10 @@ public static class AssemblyEndpoints
                 var input = given.GetValueOrDefault(unit.Id);
                 (row.PersonId, row.Permilage, row.Presence) = (owners[unit.Id], unit.Permilage, input?.Presence ?? Presence.Absent);
                 row.Representative = row.Presence == Presence.Represented ? input?.Representative?.Trim() : null;
-                if (row.Presence == Presence.Represented && string.IsNullOrEmpty(row.Representative)) throw new DomainException($"Escreva quem representa a fração {unit.Label}.");
+                if (row.Presence == Presence.Represented && string.IsNullOrEmpty(row.Representative)) throw new DomainException($"Escreva quem representa a fração {unit.Label}.", $"Write who represents unit {unit.Label}.");
             }
             var here = given.Values.Where(u => u.Presence != Presence.Absent && owners.ContainsKey(u.UnitId)).Select(u => u.UnitId).ToList();
-            if (here.Count == 0) throw new DomainException("Indique quem esteve presente.");
+            if (here.Count == 0) throw new DomainException("Indique quem esteve presente.", "Choose who was present.");
             db.RemoveRange(await db.Votes.Where(v => db.AgendaItems.Any(i => i.Id == v.AgendaItemId && i.AssemblyId == id) && !here.Contains(v.UnitId)).ToListAsync());
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -144,9 +144,9 @@ public static class AssemblyEndpoints
             await Open(db, id);
             if (await db.AgendaItems.SingleOrDefaultAsync(i => i.Id == itemId && i.AssemblyId == id) is not { } item) return Results.NotFound();
             var here = await db.Attendances.Where(a => a.AssemblyId == id && a.Presence != Presence.Absent).Select(a => a.UnitId).ToListAsync();
-            if (here.Count == 0) throw new DomainException("Registe primeiro as presenças.");
-            if (body.Votes.Any(v => !here.Contains(v.UnitId)) || body.Votes.DistinctBy(v => v.UnitId).Count() != body.Votes.Count) throw new DomainException("Só votam as frações presentes ou representadas, uma vez cada.");
-            if (item.Majority != Majority.None && body.Votes.Count != here.Count) throw new DomainException("Falta o voto de uma ou mais frações.");
+            if (here.Count == 0) throw new DomainException("Registe primeiro as presenças.", "Record the attendance first.");
+            if (body.Votes.Any(v => !here.Contains(v.UnitId)) || body.Votes.DistinctBy(v => v.UnitId).Count() != body.Votes.Count) throw new DomainException("Só votam as frações presentes ou representadas, uma vez cada.", "Only units that are present or represented can vote, once each.");
+            if (item.Majority != Majority.None && body.Votes.Count != here.Count) throw new DomainException("Falta o voto de uma ou mais frações.", "One or more units have not voted.");
             item.Notes = body.Notes.Trim();
             var old = await db.Votes.Where(v => v.AgendaItemId == itemId).ToListAsync();
             foreach (var vote in item.Majority == Majority.None ? [] : body.Votes)
@@ -158,11 +158,11 @@ public static class AssemblyEndpoints
         one.MapPost("/close", async (Guid id, CloseInput body, AppDb db, LisbonClock clock) =>
         {
             var assembly = await Open(db, id);
-            if (string.IsNullOrWhiteSpace(body.Chair)) throw new DomainException("Escreva quem presidiu à assembleia.");
+            if (string.IsNullOrWhiteSpace(body.Chair)) throw new DomainException("Escreva quem presidiu à assembleia.", "Write who chaired the meeting.");
             var here = await db.Attendances.CountAsync(a => a.AssemblyId == id && a.Presence != Presence.Absent);
-            if (here == 0) throw new DomainException("Registe primeiro as presenças.");
+            if (here == 0) throw new DomainException("Registe primeiro as presenças.", "Record the attendance first.");
             var unvoted = await db.AgendaItems.Where(i => i.AssemblyId == id && i.Majority != Majority.None && db.Votes.Count(v => v.AgendaItemId == i.Id) != here).OrderBy(i => i.Position).FirstOrDefaultAsync();
-            if (unvoted is not null) throw new DomainException($"Falta registar a votação do ponto {unvoted.Position}.");
+            if (unvoted is not null) throw new DomainException($"Falta registar a votação do ponto {unvoted.Position}.", $"The vote on item {unvoted.Position} is missing.");
             (assembly.Chair, assembly.ClosedOn) = (body.Chair.Trim(), clock.Today);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -171,7 +171,7 @@ public static class AssemblyEndpoints
         one.MapPost("/informed", async (Guid id, InformedInput body, AppDb db, LisbonClock clock) =>
         {
             var assembly = await Closed(db, id);
-            if (body.On > clock.Today || body.On < assembly.HeldOn) throw new DomainException("A data tem de ser entre o dia da assembleia e hoje.");
+            if (body.On > clock.Today || body.On < assembly.HeldOn) throw new DomainException("A data tem de ser entre o dia da assembleia e hoje.", "The date must be between the day of the meeting and today.");
             var rows = await db.Attendances.Where(a => a.AssemblyId == id && a.PersonId == body.PersonId && a.Presence == Presence.Absent).ToListAsync();
             if (rows.Count == 0) return Results.NotFound();
             foreach (var row in rows) row.InformedOn = body.On;
@@ -182,13 +182,13 @@ public static class AssemblyEndpoints
         {
             await Closed(db, id);
             if (!await db.AgendaItems.AnyAsync(i => i.Id == body.ItemId && i.AssemblyId == id && i.Majority == Majority.Unanimous)) return Results.NotFound();
-            if (body.Choice == VoteChoice.Abstain) throw new DomainException("A resposta é a favor ou contra.");
+            if (body.Choice == VoteChoice.Abstain) throw new DomainException("A resposta é a favor ou contra.", "The answer is for or against.");
             var rows = await db.Attendances.Where(a => a.AssemblyId == id && a.PersonId == body.PersonId && a.Presence == Presence.Absent).ToListAsync();
             if (rows.Count == 0) return Results.NotFound();
-            if (rows.Any(r => r.InformedOn is null)) throw new DomainException("Registe primeiro quando esta pessoa recebeu a ata.");
-            if (rows.Any(r => r.InformedOn!.Value.AddDays(Meetings.AbsentAnswerDays) < clock.Today)) throw new DomainException("O prazo de 90 dias para responder já terminou.");
+            if (rows.Any(r => r.InformedOn is null)) throw new DomainException("Registe primeiro quando esta pessoa recebeu a ata.", "First record when this person received the minutes.");
+            if (rows.Any(r => r.InformedOn!.Value.AddDays(Meetings.AbsentAnswerDays) < clock.Today)) throw new DomainException("O prazo de 90 dias para responder já terminou.", "The 90 days to answer are over.");
             var units = rows.Select(r => r.UnitId).ToList();
-            if (await db.Votes.AnyAsync(v => v.AgendaItemId == body.ItemId && units.Contains(v.UnitId))) throw new DomainException("Esta resposta já foi registada.");
+            if (await db.Votes.AnyAsync(v => v.AgendaItemId == body.ItemId && units.Contains(v.UnitId))) throw new DomainException("Esta resposta já foi registada.", "This answer has already been recorded.");
             db.AddRange(units.Select(u => new Vote { AgendaItemId = body.ItemId, UnitId = u, Choice = body.Choice }));
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -225,9 +225,9 @@ public static class AssemblyEndpoints
 
     private static void Apply(Assembly assembly, AssemblyInput body, AppDb db)
     {
-        if (string.IsNullOrWhiteSpace(body.Place)) throw new DomainException("Escreva o local da assembleia.");
-        if (body.Items.Count == 0 || body.Items.Any(i => string.IsNullOrWhiteSpace(i.Title))) throw new DomainException("Escreva todos os pontos da ordem de trabalhos.");
-        if (!string.IsNullOrWhiteSpace(body.OnlineLink) && !(Uri.TryCreate(body.OnlineLink.Trim(), UriKind.Absolute, out var link) && link.Scheme == "https")) throw new DomainException("O link da videochamada tem de começar por https://.");
+        if (string.IsNullOrWhiteSpace(body.Place)) throw new DomainException("Escreva o local da assembleia.", "Write the place of the meeting.");
+        if (body.Items.Count == 0 || body.Items.Any(i => string.IsNullOrWhiteSpace(i.Title))) throw new DomainException("Escreva todos os pontos da ordem de trabalhos.", "Write every item on the agenda.");
+        if (!string.IsNullOrWhiteSpace(body.OnlineLink) && !(Uri.TryCreate(body.OnlineLink.Trim(), UriKind.Absolute, out var link) && link.Scheme == "https")) throw new DomainException("O link da videochamada tem de começar por https://.", "The video call link must start with https://.");
         (assembly.Date, assembly.Time, assembly.Place, assembly.SecondCall) = (body.Date, body.Time, body.Place.Trim(), body.SecondCall);
         assembly.OnlineLink = string.IsNullOrWhiteSpace(body.OnlineLink) ? null : body.OnlineLink.Trim();
         db.AddRange(body.Items.Select((item, i) => new AgendaItem { AssemblyId = assembly.Id, Position = i + 1, Title = item.Title.Trim(), Majority = item.Majority }));
@@ -236,13 +236,13 @@ public static class AssemblyEndpoints
     private static async Task<Assembly> Open(AppDb db, Guid id)
     {
         var assembly = await db.Assemblies.SingleAsync(a => a.Id == id);
-        return assembly.ClosedOn is null ? assembly : throw new DomainException("A ata já está fechada.");
+        return assembly.ClosedOn is null ? assembly : throw new DomainException("A ata já está fechada.", "The minutes are already closed.");
     }
 
     private static async Task<Assembly> Closed(AppDb db, Guid id)
     {
         var assembly = await db.Assemblies.SingleAsync(a => a.Id == id);
-        return assembly.ClosedOn is not null ? assembly : throw new DomainException("Feche primeiro a ata.");
+        return assembly.ClosedOn is not null ? assembly : throw new DomainException("Feche primeiro a ata.", "Close the minutes first.");
     }
 
     private static async Task<object> View(AppDb db, Assembly a, DateOnly today, bool forOwner = false)

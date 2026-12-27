@@ -21,8 +21,8 @@ public static class DocumentEndpoints
         building.MapPost("/documents", async (Guid id, HttpRequest request, AppDb db) =>
         {
             var form = await ReadForm(request);
-            if (form.Files["file"] is not { } file) return Problem("Escolha um ficheiro.");
-            if (!Enum.TryParse<DocumentCategory>(form["category"], out var category) || !Enum.IsDefined(category)) return Problem("Escolha o tipo de documento.");
+            if (form.Files["file"] is not { } file) return Problem("Escolha um ficheiro.", "Choose a file.");
+            if (!Enum.TryParse<DocumentCategory>(form["category"], out var category) || !Enum.IsDefined(category)) return Problem("Escolha o tipo de documento.", "Choose the type of document.");
             var document = await Add(db, id, file, form["title"].ToString(), category, ReadDate(form), form["shared"].Count > 0);
             await db.SaveChangesAsync();
             return Results.Ok(new { document.Id });
@@ -30,7 +30,7 @@ public static class DocumentEndpoints
         building.MapPut("/documents/{document:guid}", async (Guid id, Guid document, DocumentInput body, AppDb db) =>
         {
             if (await db.Documents.SingleOrDefaultAsync(d => d.Id == document && d.BuildingId == id) is not { } found) return Results.NotFound();
-            if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o título do documento.");
+            if (string.IsNullOrWhiteSpace(body.Title)) return Problem("Escreva o título do documento.", "Write the title of the document.");
             (found.Title, found.Category, found.Date, found.SharedWithOwners) = (body.Title.Trim(), body.Category, body.Date, body.SharedWithOwners);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -38,8 +38,8 @@ public static class DocumentEndpoints
         building.MapPost("/documents/{document:guid}/remove", async (Guid id, Guid document, AppDb db) =>
         {
             if (await db.Documents.SingleOrDefaultAsync(d => d.Id == document && d.BuildingId == id) is not { } found) return Results.NotFound();
-            if (await db.Quotes.AnyAsync(q => q.DocumentId == document)) return Problem("Este documento pertence a um orçamento. Apague primeiro o orçamento.");
-            if (await db.Incidents.AnyAsync(i => i.DocumentId == document) || await db.MaintenanceRecords.AnyAsync(x => x.DocumentId == document)) return Problem("Este documento pertence a uma ocorrência ou a uma manutenção e não pode ser apagado.");
+            if (await db.Quotes.AnyAsync(q => q.DocumentId == document)) return Problem("Este documento pertence a um orçamento. Apague primeiro o orçamento.", "This document belongs to a quote. Delete the quote first.");
+            if (await db.Incidents.AnyAsync(i => i.DocumentId == document) || await db.MaintenanceRecords.AnyAsync(x => x.DocumentId == document)) return Problem("Este documento pertence a uma ocorrência ou a uma manutenção e não pode ser apagado.", "This document belongs to an issue or to maintenance and cannot be deleted.");
             await using var transaction = await db.Database.BeginTransactionAsync();
             await db.DocumentFiles.Where(f => f.DocumentId == document).ExecuteDeleteAsync();
             db.Remove(found);
@@ -72,19 +72,19 @@ public static class DocumentEndpoints
             ? Results.File(file.Content, "application/octet-stream", file.FileName) : Results.NotFound();
 
     public static async Task<IFormCollection> ReadForm(HttpRequest request) =>
-        request.HasFormContentType ? await request.ReadFormAsync() : throw new DomainException("Verifique os dados do formulário.");
+        request.HasFormContentType ? await request.ReadFormAsync() : throw new DomainException("Verifique os dados do formulário.", "Check the details in the form.");
 
     public static DateOnly ReadDate(IFormCollection form) =>
-        DateOnly.TryParseExact(form["date"], "yyyy-MM-dd", out var date) ? date : throw new DomainException("Escreva a data.");
+        DateOnly.TryParseExact(form["date"], "yyyy-MM-dd", out var date) ? date : throw new DomainException("Escreva a data.", "Write the date.");
 
     /// <summary>Prepares the document and its file. The caller saves, so both are kept or none is.</summary>
     public static async Task<Document> Add(AppDb db, Guid buildingId, IFormFile file, string title, DocumentCategory category, DateOnly date, bool shared)
     {
-        if (string.IsNullOrWhiteSpace(title)) throw new DomainException("Escreva o título do documento.");
-        if (file.Length == 0) throw new DomainException("O ficheiro está vazio.");
-        if (file.Length > MaxSize) throw new DomainException("O ficheiro é demasiado grande. O máximo é 10 MB.");
+        if (string.IsNullOrWhiteSpace(title)) throw new DomainException("Escreva o título do documento.", "Write the title of the document.");
+        if (file.Length == 0) throw new DomainException("O ficheiro está vazio.", "The file is empty.");
+        if (file.Length > MaxSize) throw new DomainException("O ficheiro é demasiado grande. O máximo é 10 MB.", "The file is too large. The limit is 10 MB.");
         var name = Path.GetFileName(file.FileName.Replace('\\', '/'));
-        if (!Extensions.Contains(Path.GetExtension(name).ToLowerInvariant())) throw new DomainException("Este tipo de ficheiro não é aceite. Use PDF, imagem, Word, Excel ou texto.");
+        if (!Extensions.Contains(Path.GetExtension(name).ToLowerInvariant())) throw new DomainException("Este tipo de ficheiro não é aceite. Use PDF, imagem, Word, Excel ou texto.", "This type of file is not accepted. Use PDF, image, Word, Excel or text.");
         using var content = new MemoryStream();
         await file.CopyToAsync(content);
         var document = new Document { BuildingId = buildingId, Title = title.Trim(), Category = category, Date = date, SharedWithOwners = shared, FileName = name, Size = (int)file.Length };

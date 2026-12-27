@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { api, ApiError, type Me } from './api'
+import { changeLanguage, lang, t } from './lang'
 
 export const useApi = <T,>(path: string) => useQuery({ queryKey: [path], queryFn: () => api<T>(path) })
 
@@ -21,8 +22,8 @@ export function useSave<T = unknown, R = unknown>(run: (input: T) => Promise<R>,
 
 export function Loaded<T>({ query, children }: { query: { data?: T; error: Error | null; refetch: () => unknown }; children: (data: T) => ReactNode }) {
   if (query.data !== undefined) return <>{children(query.data)}</>
-  if (query.error) return <div className="notice bad" role="alert"><p>{query.error.message}</p><button onClick={() => query.refetch()}>Tentar novamente</button></div>
-  return <p className="quiet" role="status">A carregar…</p>
+  if (query.error) return <div className="notice bad" role="alert"><p>{query.error.message}</p><button onClick={() => query.refetch()}>{t`Tentar novamente`}</button></div>
+  return <p className="quiet" role="status">{t`A carregar…`}</p>
 }
 
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
@@ -52,7 +53,7 @@ export function Form<R>({ submit, save, done, children }: { submit: string; save
   return <form onSubmit={e => { e.preventDefault(); mutation.mutate(new FormData(e.currentTarget)) }}>
     {children}
     {mutation.error && <p className="notice bad" role="alert">{mutation.error.message}</p>}
-    <button className="primary" disabled={mutation.isPending}>{mutation.isPending ? 'A guardar…' : submit}</button>
+    <button className="primary" disabled={mutation.isPending}>{mutation.isPending ? t`A guardar…` : submit}</button>
   </form>
 }
 
@@ -66,7 +67,7 @@ export function Dialog({ button, title, className, children }: { button: string;
     <button type="button" className={className} onClick={() => { setOpen(true); ref.current?.showModal() }}>{button}</button>
     {/* Outside the page, so a table row cannot pass its alignment on to the window. */}
     {createPortal(<dialog ref={ref} aria-labelledby={id} onClose={() => setOpen(false)}>
-      {open && <><header><h2 id={id}>{title}</h2><button type="button" className="plain" onClick={close}>Fechar</button></header>{children(close)}</>}
+      {open && <><header><h2 id={id}>{title}</h2><button type="button" className="plain" onClick={close}>{t`Fechar`}</button></header>{children(close)}</>}
     </dialog>, document.body)}
   </>
 }
@@ -79,24 +80,27 @@ export function Table({ head, children, empty }: { head: (string | [string, 'num
 }
 
 /** The link is always on the screen, because email can be off or not arrive. */
-export function InviteLink({ path, emailed, label = 'Link do convite', lasts = '7 dias' }: { path: string; emailed?: boolean; label?: string; lasts?: string }) {
+export function InviteLink({ path, emailed, label = t`Link do convite`, lasts = t`7 dias` }: { path: string; emailed?: boolean; label?: string; lasts?: string }) {
   const link = location.origin + path
   const [copied, setCopied] = useState(false)
   return <div className="stack">
-    <p>{emailed ? 'Enviámos este link por e-mail. Se não chegar, envie-o de outra forma.' : 'Envie este link à pessoa.'} Funciona uma vez e expira ao fim de {lasts}.</p>
+    <p>{t`${emailed ? t`Enviámos este link por e-mail. Se não chegar, envie-o de outra forma.` : t`Envie este link à pessoa.`} Funciona uma vez e expira ao fim de ${lasts}.`}</p>
     <Field label={label} readOnly value={link} onFocus={e => e.target.select()} />
-    <button className="primary" onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true) }}>{copied ? 'Copiado' : 'Copiar link'}</button>
+    <button className="primary" onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true) }}>{copied ? t`Copiado` : t`Copiar link`}</button>
   </div>
 }
 
 /** For someone who forgot the password. */
 export function PasswordLink({ path, name }: { path: string; name: string }) {
   const create = useSave(() => api<{ path: string }>(path, {}))
-  if (create.data) return <InviteLink path={create.data.path} label="Link para a palavra-passe" lasts="24 horas" />
-  return <div className="stack"><p>Crie um link para {name} escolher uma palavra-passe nova. A atual continua a funcionar até lá.</p>
+  if (create.data) return <InviteLink path={create.data.path} label={t`Link para a palavra-passe`} lasts={t`24 horas`} />
+  return <div className="stack"><p>{t`Crie um link para ${name} escolher uma palavra-passe nova. A atual continua a funcionar até lá.`}</p>
     {create.error && <p className="notice bad" role="alert">{create.error.message}</p>}
-    <button className="primary" disabled={create.isPending} onClick={() => create.mutate(undefined)}>Criar link</button></div>
+    <button className="primary" disabled={create.isPending} onClick={() => create.mutate(undefined)}>{t`Criar link`}</button></div>
 }
 
 export const Motif = () => <><path d="M20 20C12 18 9 14 9 9c5 0 9 3 11 11Z" /><path d="M20 20c2-8 6-11 11-11 0 5-3 9-11 11Z" /><path d="M20 20c8 2 11 6 11 11-5 0-9-3-11-11Z" /><path d="M20 20c-2 8-6 11-11 11 0-5 3-9 11-11Z" /></>
+export const LanguageButton = () => <button type="button" className="plain" lang={lang === 'en' ? 'pt' : 'en'} onClick={changeLanguage}>{lang === 'en' ? 'Português' : 'English'}</button>
+/** The law works with the Portuguese text, so the English page of a legal document says what it is. */
+export const Translation = () => lang === 'en' ? <p className="notice">This is a translation. For official use, switch to Portuguese and print that version.</p> : null
 export const Brand = () => <span className="brand"><img src="/icon.svg" alt="" width="28" height="28" />Condomix</span>

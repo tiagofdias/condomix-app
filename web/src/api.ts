@@ -1,3 +1,5 @@
+import { lang, locale, t } from './lang'
+
 export type Role = 'Admin' | 'Staff' | 'Owner'
 export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string; emailEnabled: boolean }
 export type BuildingSummary = { id: string; name: string; address: string; city: string; units: number; permilage: number; archived: boolean; hasRecords: boolean }
@@ -27,8 +29,8 @@ export type Account = {
   personId: string; personName: string; currentOwner: boolean; dueNow: number; credit: number; charges: Charge[]; payments: Payment[]
 }
 
-export const unitTypes = { Apartment: 'Habitação', Shop: 'Loja', Garage: 'Garagem', Storage: 'Arrecadação', Office: 'Escritório', Other: 'Outra' }
-export const methods = { Transfer: 'Transferência', Cash: 'Numerário', Cheque: 'Cheque', DirectDebit: 'Débito direto' }
+export const unitTypes = { Apartment: t`Habitação`, Shop: t`Loja`, Garage: t`Garagem`, Storage: t`Arrecadação`, Office: t`Escritório`, Other: t`Outra` }
+export const methods = { Transfer: t`Transferência`, Cash: t`Numerário`, Cheque: t`Cheque`, DirectDebit: t`Débito direto` }
 export type StatementRow = { id: string; unitId: string; unit: string; person: string; requestedOn: string; issuedOn: string | null; deadline: string }
 export type StatementLine = { description: string; amount: number; createdOn: string; dueDate: string; debtor: string }
 export type Statement = { id: string; requestedOn: string; issuedOn: string; content: {
@@ -36,15 +38,15 @@ export type Statement = { id: string; requestedOn: string; issuedOn: string; con
   monthlyQuota: number; monthlyReserve: number; dueDay: number; upcoming: StatementLine[]; debts: StatementLine[] } }
 export type Coverage = 'WholeBuilding' | 'CommonParts' | 'Unit'
 export type Insurance = { policies: { id: string; coverage: Coverage; unit: string | null; insurer: string; number: string; insuredAmount: number; until: string; daysLeft: number }[]; commonPartsCovered: boolean; uncoveredUnits: string[] }
-export const documentCategories = { Building: 'Documentos do prédio', Regulation: 'Regulamento', Contract: 'Contrato', Notification: 'Notificação ou processo', Quote: 'Orçamento', Invoice: 'Fatura', Other: 'Outro' }
+export const documentCategories = { Building: t`Documentos do prédio`, Regulation: t`Regulamento`, Contract: t`Contrato`, Notification: t`Notificação ou processo`, Quote: t`Orçamento`, Invoice: t`Fatura`, Other: t`Outro` }
 export type Doc = { id: string; building: string; title: string; category: keyof typeof documentCategories; date: string; sharedWithOwners: boolean; fileName: string; size: number }
 export type WorkKind = 'Ordinary' | 'Extraordinary' | 'Innovation'
 export type Quote = { id: string; supplier: string; date: string; amount: number; note: string | null; documentId: string | null; chosen: boolean }
 export type Work = { id: string; title: string; kind: WorkKind; fewerQuotesAllowed: boolean; quotes: Quote[]; missingQuotes: number }
-export const caseKinds = { Court: 'Ação em tribunal', Injunction: 'Injunção', Arbitration: 'Arbitragem', Offence: 'Contraordenação', Administrative: 'Procedimento administrativo' }
+export const caseKinds = { Court: t`Ação em tribunal`, Injunction: t`Injunção`, Arbitration: t`Arbitragem`, Offence: t`Contraordenação`, Administrative: t`Procedimento administrativo` }
 export type LegalCase = { id: string; building: string; kind: keyof typeof caseKinds; title: string; number: string | null; court: string | null; startedOn: string; closedOn: string | null; confidential: boolean; informedOn: string | null
   nextNotice: string | null; unitId: string | null; personId: string | null; events: { id: string; date: string; text: string }[] }
-export const incidentStates = { New: 'Por responder', InProgress: 'Em curso', Solved: 'Resolvida' }
+export const incidentStates = { New: t`Por responder`, InProgress: t`Em curso`, Solved: t`Resolvida` }
 export type Incident = { id: string; building: string; person: string | null; title: string; description: string; status: keyof typeof incidentStates; reportedOn: string; solvedOn: string | null; documentId: string | null
   notes: { id: string; date: string; text: string; fromStaff: boolean }[] }
 export type Maintenance = { id: string; title: string; supplierId: string | null; supplier: string | null; everyMonths: number; nextOn: string; stopped: boolean; daysLeft: number; records: { id: string; doneOn: string; note: string | null; documentId: string | null }[] }
@@ -64,12 +66,12 @@ export type Assembly = {
   attendance: AttendanceRow[]; items: AgendaItem[]
 }
 export const majorities: Record<Majority, string> = {
-  Simple: 'Maioria simples', TwoThirds: 'Dois terços do valor do prédio', Innovation: 'Dois terços do valor e maioria dos condóminos', NoOpposition: 'Maioria, sem votos contra', Unanimous: 'Unanimidade', None: 'Sem votação',
+  Simple: t`Maioria simples`, TwoThirds: t`Dois terços do valor do prédio`, Innovation: t`Dois terços do valor e maioria dos condóminos`, NoOpposition: t`Maioria, sem votos contra`, Unanimous: t`Unanimidade`, None: t`Sem votação`,
 }
-export const outcomes: Record<Outcome, string> = { Information: 'Sem votação', Approved: 'Aprovado', Rejected: 'Não aprovado', NoQuorum: 'Sem presenças suficientes para decidir', WaitingForAbsent: 'À espera da resposta dos ausentes' }
-export const choices: Record<Choice, string> = { For: 'A favor', Against: 'Contra', Abstain: 'Abstenção' }
-export const moneyAccounts = { Bank: 'Conta à ordem', Reserve: 'Conta do fundo de reserva', Cash: 'Caixa' }
-export const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+export const outcomes: Record<Outcome, string> = { Information: t`Sem votação`, Approved: t`Aprovado`, Rejected: t`Não aprovado`, NoQuorum: t`Sem presenças suficientes para decidir`, WaitingForAbsent: t`À espera da resposta dos ausentes` }
+export const choices: Record<Choice, string> = { For: t`A favor`, Against: t`Contra`, Abstain: t`Abstenção` }
+export const moneyAccounts = { Bank: t`Conta à ordem`, Reserve: t`Conta do fundo de reserva`, Cash: t`Caixa` }
+export const months = [t`janeiro`, t`fevereiro`, t`março`, t`abril`, t`maio`, t`junho`, t`julho`, t`agosto`, t`setembro`, t`outubro`, t`novembro`, t`dezembro`]
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
@@ -80,30 +82,36 @@ export async function api<T>(path: string, body?: unknown, method = body === und
   // The browser itself describes a form that carries a file.
   const plain = body === undefined || body instanceof FormData
   try {
-    response = await fetch(`/api${path}`, { method, headers: plain ? {} : { 'Content-Type': 'application/json' }, body: plain ? body as FormData | undefined : JSON.stringify(body) })
+    response = await fetch(`/api${path}`, { method, headers: { 'Accept-Language': lang, ...(plain ? {} : { 'Content-Type': 'application/json' }) }, body: plain ? body as FormData | undefined : JSON.stringify(body) })
   } catch {
-    throw new ApiError(0, 'Sem ligação ao servidor. Verifique a internet e tente novamente.')
+    throw new ApiError(0, t`Sem ligação ao servidor. Verifique a internet e tente novamente.`)
   }
   const text = await response.text()
   if (response.ok) return (text ? JSON.parse(text) : undefined) as T
   let detail: string | undefined
   try { detail = JSON.parse(text).detail } catch { /* The answer had no explanation. */ }
   throw new ApiError(response.status, detail
-    || (response.status === 429 ? 'Demasiadas tentativas. Espere um minuto e tente novamente.'
-      : response.status === 400 ? 'Verifique os dados do formulário.' : `Não foi possível concluir (erro ${response.status}). Tente novamente.`))
+    || (response.status === 429 ? t`Demasiadas tentativas. Espere um minuto e tente novamente.`
+      : response.status === 400 ? t`Verifique os dados do formulário.` : t`Não foi possível concluir (erro ${response.status}). Tente novamente.`))
 }
 
-const euros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
+const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', useGrouping: 'always' })
 export const money = (value: number) => euros.format(value)
 export const day = (date: string) => date.slice(0, 10).split('-').reverse().join('/')
 export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date())
 export const thisYear = () => Number(today().slice(0, 4))
 
-/** Reads what people type: "1.234,56", "1234,56" and "1234.56" are the same amount. */
+const [decimal, thousands] = lang === 'en' ? ['.', ','] : [',', '.']
+/** A number as people type it in their language, to start a field with. */
+export const typed = (plain: string) => plain.replace('.', decimal)
+
+/** Reads what people type: "1.234,56", "1,234.56", "1234,56" and "1234.56" are the same amount. "1.234" is a thousand in Portuguese, and "1,234" in English. */
 export function parseNumber(text: string): number {
   const clean = text.replace(/[\s€]/g, '')
-  const plain = clean.includes(',') ? clean.replaceAll('.', '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(clean) ? clean.replaceAll('.', '') : clean
-  if (!/^-?\d+(\.\d+)?$/.test(plain)) throw new ApiError(400, `"${text}" não é um número válido.`)
+  const [comma, dot] = [clean.lastIndexOf(','), clean.lastIndexOf('.')]
+  const grouped = new RegExp(`^-?\\d{1,3}(\\${thousands}\\d{3})+$`).test(clean)
+  const plain = grouped ? clean.replaceAll(thousands, '') : comma > dot ? clean.replaceAll('.', '').replace(',', '.') : clean.replaceAll(',', '')
+  if (!/^-?\d+(\.\d+)?$/.test(plain)) throw new ApiError(400, t`"${text}" não é um número válido.`)
   return Number(plain)
 }
 

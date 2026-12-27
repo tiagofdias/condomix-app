@@ -16,10 +16,10 @@ public static class Quotas
     /// </summary>
     public static IReadOnlyList<UnitQuota> Share(decimal annualBudget, decimal reservePercent, IReadOnlyList<UnitShare> units)
     {
-        if (annualBudget <= 0) throw new DomainException("O orçamento anual tem de ser superior a zero.");
-        if (reservePercent < MinimumReservePercent) throw new DomainException("O fundo comum de reserva tem de ser, no mínimo, 10%.");
+        if (annualBudget <= 0) throw new DomainException("O orçamento anual tem de ser superior a zero.", "The yearly budget must be greater than zero.");
+        if (reservePercent < MinimumReservePercent) throw new DomainException("O fundo comum de reserva tem de ser, no mínimo, 10%.", "The reserve fund must be at least 10%.");
         var total = units.Sum(u => u.Permilage);
-        if (total != TotalPermilage) throw new DomainException($"As permilagens das frações somam {total:0.###} e têm de somar 1000.");
+        if (total != TotalPermilage) throw new DomainException($"As permilagens das frações somam {total:0.###} e têm de somar 1000.", $"The shares of the units add up to {total:0.###} and must add up to 1000.");
 
         var weights = units.Select(u => u.Permilage).ToArray();
         var quotas = Money.Split(annualBudget, weights);
@@ -28,4 +28,4 @@ public static class Quotas
     }
 }
 
-public class DomainException(string message) : Exception(message);
+public class DomainException(string portuguese, string english) : Exception(Language.Say(portuguese, english));

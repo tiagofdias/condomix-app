@@ -1,12 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { newNif } from './nif'
 
 const password = 'uma frase longa'
-
-function newNif() {
-  const digits = '5' + String(Date.now()).slice(-7)
-  const rest = [...digits].reduce((sum, d, i) => sum + Number(d) * (9 - i), 0) % 11
-  return digits + (rest < 2 ? 0 : 11 - rest)
-}
 
 async function addPasskeyDevice(page: Page) {
   const client = await page.context().newCDPSession(page)

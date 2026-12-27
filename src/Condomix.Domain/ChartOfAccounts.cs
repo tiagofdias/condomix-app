@@ -1,6 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Condomix.Domain;
 
-public record AccountInfo(string Code, string Name, bool ManualEntry = true);
+public record AccountInfo(string Code, [property: JsonIgnore] string Portuguese, [property: JsonIgnore] string English, bool ManualEntry = true)
+{
+    public string Name => Language.Say(Portuguese, English);
+}
 
 /// <summary>
 /// The accounts a residential building needs, numbered after the Portuguese SNC. An accountant should confirm the
@@ -13,17 +18,17 @@ public static class ChartOfAccounts
 
     public static readonly IReadOnlyList<AccountInfo> All =
     [
-        new(Cash, "Caixa"), new(Bank, "Conta à ordem"), new(ReserveBank, "Conta do fundo de reserva"),
+        new(Cash, "Caixa", "Cash"), new(Bank, "Conta à ordem", "Current account"), new(ReserveBank, "Conta do fundo de reserva", "Reserve fund account"),
         // These two follow the units and the invoices, so nobody writes in them by hand.
-        new(Owners, "Condóminos", false), new(Suppliers, "Fornecedores", false),
-        new("24", "Estado"), new("27", "Outros devedores e credores"),
-        new(ReserveFund, "Fundo comum de reserva"), new(Earlier, "Resultados transitados"),
-        new("6221", "Trabalhos especializados"), new("6223", "Vigilância e segurança"), new("6224", "Honorários"), new("6226", "Conservação e reparação"),
-        new("6233", "Material de escritório"), new("6241", "Eletricidade"), new("6242", "Combustíveis e gás"), new("6243", "Água"),
-        new("6262", "Comunicação"), new("6263", "Seguros"), new("6265", "Contencioso e notariado"), new("6267", "Limpeza, higiene e conforto"), new("6268", "Outros serviços"),
-        new("63", "Gastos com o pessoal"), new("681", "Impostos"), new("688", "Outros gastos"), new("6888", "Comissões bancárias"),
-        new(Quotas, "Quotas ordinárias", false), new(ExtraQuotas, "Quotas extraordinárias", false),
-        new("781", "Rendimentos das partes comuns"), new(ReserveUsed, "Utilização do fundo de reserva", false), new(LateIncome, "Juros e multas por atraso", false), new("789", "Outros rendimentos"), new("791", "Juros recebidos"),
+        new(Owners, "Condóminos", "Owners", false), new(Suppliers, "Fornecedores", "Suppliers", false),
+        new("24", "Estado", "State"), new("27", "Outros devedores e credores", "Other debtors and creditors"),
+        new(ReserveFund, "Fundo comum de reserva", "Reserve fund"), new(Earlier, "Resultados transitados", "Results carried over"),
+        new("6221", "Trabalhos especializados", "Specialised work"), new("6223", "Vigilância e segurança", "Surveillance and security"), new("6224", "Honorários", "Professional fees"), new("6226", "Conservação e reparação", "Maintenance and repairs"),
+        new("6233", "Material de escritório", "Office supplies"), new("6241", "Eletricidade", "Electricity"), new("6242", "Combustíveis e gás", "Fuel and gas"), new("6243", "Água", "Water"),
+        new("6262", "Comunicação", "Communication"), new("6263", "Seguros", "Insurance"), new("6265", "Contencioso e notariado", "Legal and notary costs"), new("6267", "Limpeza, higiene e conforto", "Cleaning and hygiene"), new("6268", "Outros serviços", "Other services"),
+        new("63", "Gastos com o pessoal", "Staff costs"), new("681", "Impostos", "Taxes"), new("688", "Outros gastos", "Other costs"), new("6888", "Comissões bancárias", "Bank charges"),
+        new(Quotas, "Quotas ordinárias", "Ordinary fees", false), new(ExtraQuotas, "Quotas extraordinárias", "Extra fees", false),
+        new("781", "Rendimentos das partes comuns", "Income from common areas"), new(ReserveUsed, "Utilização do fundo de reserva", "Use of the reserve fund", false), new(LateIncome, "Juros e multas por atraso", "Late interest and penalties", false), new("789", "Outros rendimentos", "Other income"), new("791", "Juros recebidos", "Interest received"),
     ];
 
     private static readonly Dictionary<string, AccountInfo> ByCode = All.ToDictionary(a => a.Code);
@@ -61,14 +66,14 @@ public static class Books
 
     public static void CheckManual(IReadOnlyList<JournalLine> lines)
     {
-        if (lines.Count < 2) throw new DomainException("Um lançamento precisa de, pelo menos, duas linhas.");
+        if (lines.Count < 2) throw new DomainException("Um lançamento precisa de, pelo menos, duas linhas.", "An entry needs at least two lines.");
         foreach (var line in lines)
         {
-            if (ChartOfAccounts.Find(line.Account) is not { } account) throw new DomainException($"A conta {line.Account} não existe.");
-            if (!account.ManualEntry) throw new DomainException($"A conta {account.Code} {account.Name} é preenchida automaticamente.");
-            if (line.Debit < 0 || line.Credit < 0 || (line.Debit == 0) == (line.Credit == 0)) throw new DomainException("Cada linha tem um valor a débito ou a crédito.");
-            if (decimal.Round(line.Debit + line.Credit, 2) != line.Debit + line.Credit || line.Debit + line.Credit >= 1_000_000_000) throw new DomainException("Um dos valores não é válido.");
+            if (ChartOfAccounts.Find(line.Account) is not { } account) throw new DomainException($"A conta {line.Account} não existe.", $"Account {line.Account} does not exist.");
+            if (!account.ManualEntry) throw new DomainException($"A conta {account.Code} {account.Name} é preenchida automaticamente.", $"Account {account.Code} {account.Name} is filled in automatically.");
+            if (line.Debit < 0 || line.Credit < 0 || (line.Debit == 0) == (line.Credit == 0)) throw new DomainException("Cada linha tem um valor a débito ou a crédito.", "Each line has either a debit or a credit.");
+            if (decimal.Round(line.Debit + line.Credit, 2) != line.Debit + line.Credit || line.Debit + line.Credit >= 1_000_000_000) throw new DomainException("Um dos valores não é válido.", "One of the amounts is not valid.");
         }
-        if (lines.Sum(l => l.Debit) != lines.Sum(l => l.Credit)) throw new DomainException("O total a débito tem de ser igual ao total a crédito.");
+        if (lines.Sum(l => l.Debit) != lines.Sum(l => l.Credit)) throw new DomainException("O total a débito tem de ser igual ao total a crédito.", "The total debit must equal the total credit.");
     }
 }

@@ -1,4 +1,5 @@
 import { api, ApiError } from './api'
+import { t } from './lang'
 
 export const canUsePasskeys = 'PublicKeyCredential' in window && 'parseRequestOptionsFromJSON' in PublicKeyCredential
 
@@ -7,9 +8,9 @@ async function ask(run: () => Promise<Credential | null>): Promise<string> {
     const credential = await run()
     if (credential) return JSON.stringify(credential)
   } catch (error) {
-    if ((error as Error).name === 'InvalidStateError') throw new ApiError(0, 'Este dispositivo já tem uma chave de acesso guardada.')
+    if ((error as Error).name === 'InvalidStateError') throw new ApiError(0, t`Este dispositivo já tem uma chave de acesso guardada.`)
   }
-  throw new ApiError(0, 'A chave de acesso não foi usada. Tente novamente ou entre com a palavra-passe.')
+  throw new ApiError(0, t`A chave de acesso não foi usada. Tente novamente ou entre com a palavra-passe.`)
 }
 
 export async function signInWithPasskey() {
