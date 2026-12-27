@@ -3,6 +3,8 @@
 Condominium management for small administration companies and their owners. The app is in Portuguese (pt-PT).
 
 - **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, suppliers and invoices, debts with the legal deadline, and yearly accounts.
+- **Selling a unit**: the declaration of charges and debts that the law gives 10 days to issue. Owners can ask for it in their account.
+- **Fire insurance**: policies for the building, the common parts or one unit, with what is missing and what is about to end.
 - **Accounting**: journal, account statements, trial balance, closing a year, and the annual report for the assembly.
 - **Meetings**: notice with proxy form and legal deadlines, attendance, votes by permilage with the majority each point needs, minutes ready to sign, and answers from absent owners.
 - **Owners**: what they owe, how to pay, their receipts and the building's accounts.

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { api, ApiError, type Me } from './api'
 import { AccountPage, TeamPage } from './pages/account'
+import { StatementPage } from './pages/compliance'
 import { ReportPage, SuppliersPage } from './pages/accounting'
 import { AssemblyPage, MinutesPage, MyAssemblies, NoticePage } from './pages/assemblies'
 import { BuildingPage, BuildingsPage } from './pages/buildings'
@@ -44,10 +45,12 @@ function Pages() {
   </Routes>
   return <Loaded query={me}>{me => <Routes><Route element={<Shell me={me} />}>
     {me.role === 'Owner' ? <><Route path="/minha-conta" element={<MyAccounts />} /><Route path="/recibo/:unitId/:paymentId" element={<ReceiptPage source="/my/accounts" />} />
+      <Route path="/declaracao/:id" element={<StatementPage source="/my/statements" />} />
       <Route path="/assembleias" element={<MyAssemblies />} /><Route path="/assembleias/:id/convocatoria" element={<NoticePage source="/my/assemblies" />} /><Route path="/assembleias/:id/ata" element={<MinutesPage source="/my/assemblies" />} /></> : <>
       <Route path="/condominios" element={<BuildingsPage />} />
       <Route path="/condominios/:id/:tab?" element={<BuildingPage />} />
       <Route path="/condominios/:id/relatorio/:year" element={<ReportPage />} />
+      <Route path="/declaracao/:id" element={<StatementPage />} />
       <Route path="/assembleias/:id" element={<AssemblyPage />} />
       <Route path="/assembleias/:id/convocatoria" element={<NoticePage />} />
       <Route path="/assembleias/:id/ata" element={<MinutesPage />} />

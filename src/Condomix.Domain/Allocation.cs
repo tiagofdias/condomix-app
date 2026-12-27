@@ -22,6 +22,9 @@ public static class PaymentAllocator
 
 public static class DebtRules
 {
+    /// <summary>Days to issue the declaration an owner needs to sell (Civil Code, art. 1424-A).</summary>
+    public const int StatementDays = 10;
+
     /// <summary>Days after the first default for the administrator to start legal action (DL 268/94, art. 6).</summary>
     public const int LegalActionDays = 90;
 

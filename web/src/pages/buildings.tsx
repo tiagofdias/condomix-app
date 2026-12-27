@@ -4,6 +4,7 @@ import { api, day, money, months, parseNumber, thisYear, today, unitTypes, type 
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } from '../ui'
 import { BooksTab, ExpensesTab } from './accounting'
 import { AssembliesTab } from './assemblies'
+import { InsuranceTab, PendingStatements, StatementsSection } from './compliance'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
 import { PersonForm } from './people'
@@ -56,16 +57,17 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias' }
+const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros' }
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>
     {b.archived && <div className="notice title"><p>Este condomínio está arquivado e não emite quotas.</p><Restore id={id} /></div>}
+    <PendingStatements id={id} />
     <nav className="tabs" aria-label="Condomínio">{Object.entries(tabs).map(([key, name]) => <NavLink key={key} to={`/condominios/${id}/${key}`} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined}>{name}</NavLink>)}</nav>
     <Page id={id} />
   </>}</Loaded>
@@ -129,13 +131,13 @@ function UnitsTab({ id }: { id: string }) {
 
 function DebtsTab({ id }: { id: string }) {
   const debts = useApi<Debt[]>(`/buildings/${id}/debts`)
-  return <Loaded query={debts}>{list => <section>
+  return <><Loaded query={debts}>{list => <section>
     {list.length > 0 && <p>Total em atraso: <strong>{money(list.reduce((sum, d) => sum + d.total, 0))}</strong>. Quando a dívida chega a {money(list[0].legalMinimum)}, a lei dá ao administrador 90 dias, desde o primeiro incumprimento, para agir em tribunal, salvo se a assembleia decidir outra coisa (Decreto-Lei 268/94, artigo 6.º).</p>}
     <Table head={['Fração', 'Devedor', ['Em dívida', 'number'], 'Desde', 'Prazo para agir']} empty="Não há quotas em atraso.">
       {list.map(d => <tr key={d.unitId + d.personId}><td><Link to={`/fracoes/${d.unitId}`}>{d.unitLabel}</Link></td><td>{d.personName}</td><td className="number">{money(d.total)}</td>
         <td>{day(d.oldestDueDate)}<small>{d.daysLate} {d.daysLate === 1 ? 'dia' : 'dias'} de atraso</small></td>
         {d.total < d.legalMinimum ? <td>Sem prazo<small>Abaixo do valor mínimo</small></td> : <td className={d.daysToLegalDeadline <= 15 ? 'alert' : ''}>{day(d.legalDeadline)}<small>{d.daysToLegalDeadline < 0 ? 'Prazo ultrapassado' : d.daysToLegalDeadline === 0 ? 'Termina hoje' : `Faltam ${d.daysToLegalDeadline} ${d.daysToLegalDeadline === 1 ? 'dia' : 'dias'}`}</small></td>}</tr>)}
-    </Table></section>}</Loaded>
+    </Table></section>}</Loaded><StatementsSection id={id} /></>
 }
 
 function BankTab({ id }: { id: string }) {

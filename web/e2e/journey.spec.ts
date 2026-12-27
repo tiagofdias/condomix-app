@@ -155,6 +155,8 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await phone.getByRole('button', { name: 'Entrar' }).click()
   await expect(phone.getByRole('heading', { name: 'R/C, Edifício Teste' })).toBeVisible()
   await expect(phone.getByText('1.º')).toHaveCount(0)
+  await phone.getByRole('button', { name: 'Pedir declaração' }).click()
+  await expect(phone.getByText(/A administração tem até/)).toBeVisible()
   await phone.getByRole('link', { name: 'Ver recibo 1' }).click()
   await expect(phone.getByRole('heading', { name: 'Recibo n.º 1' })).toBeVisible()
   await expect(phone.getByText('44,06 €')).toBeVisible()
@@ -174,6 +176,14 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await phone.getByRole('button', { name: 'Sair' }).click()
   await phone.getByRole('button', { name: 'Entrar com chave de acesso' }).click()
   await expect(phone.getByRole('heading', { name: 'As minhas frações' })).toBeVisible()
+
+  // The staff see the owner's request and answer it.
+  await page.goto('/condominios')
+  await page.getByRole('link', { name: 'Edifício Teste' }).click()
+  await page.getByRole('link', { name: 'Ver pedido' }).click()
+  await page.getByRole('button', { name: 'Emitir declaração' }).click()
+  await page.getByRole('link', { name: 'Ver declaração' }).click()
+  await expect(page.getByRole('heading', { name: 'Declaração de encargos e dívidas' })).toBeVisible()
 
   // A building with quotas is archived, not deleted, and comes back.
   await page.goto('/condominios')

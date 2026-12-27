@@ -29,6 +29,13 @@ export type Account = {
 
 export const unitTypes = { Apartment: 'Habitação', Shop: 'Loja', Garage: 'Garagem', Storage: 'Arrecadação', Office: 'Escritório', Other: 'Outra' }
 export const methods = { Transfer: 'Transferência', Cash: 'Numerário', Cheque: 'Cheque', DirectDebit: 'Débito direto' }
+export type StatementRow = { id: string; unitId: string; unit: string; person: string; requestedOn: string; issuedOn: string | null; deadline: string }
+export type StatementLine = { description: string; amount: number; createdOn: string; dueDate: string; debtor: string }
+export type Statement = { id: string; requestedOn: string; issuedOn: string; content: {
+  building: string; address: string; buildingNif: string; iban: string; paymentReference: string; unit: string; permilage: number; owner: string; ownerNif: string | null; company: string
+  monthlyQuota: number; monthlyReserve: number; dueDay: number; upcoming: StatementLine[]; debts: StatementLine[] } }
+export type Coverage = 'WholeBuilding' | 'CommonParts' | 'Unit'
+export type Insurance = { policies: { id: string; coverage: Coverage; unit: string | null; insurer: string; number: string; insuredAmount: number; until: string; daysLeft: number }[]; commonPartsCovered: boolean; uncoveredUnits: string[] }
 export type Majority = 'None' | 'Simple' | 'TwoThirds' | 'Innovation' | 'NoOpposition' | 'Unanimous'
 export type Choice = 'For' | 'Against' | 'Abstain'
 export type Presence = 'Absent' | 'Present' | 'Represented'
