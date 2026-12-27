@@ -1,0 +1,18 @@
+# Documents, account and the two languages.
+appId: pt.condomix.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: My units, timeout: 60000 }
+- tapOn: Documents
+- extendedWaitUntil: { visible: Collection of overdue fees, timeout: 30000 }
+- takeScreenshot: 12-documents
+- tapOn: Account
+- takeScreenshot: 13-account
+- scrollUntilVisible: { element: Mudar para português }
+- tapOn: Mudar para português
+- extendedWaitUntil: { visible: Frações, timeout: 30000 }
+- takeScreenshot: 14-portuguese
+- tapOn: Conta
+- scrollUntilVisible: { element: Change to English }
+- tapOn: Change to English
+- extendedWaitUntil: { visible: Units, timeout: 30000 }

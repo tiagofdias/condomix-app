@@ -12,7 +12,8 @@ appId: pt.condomix.app
 - extendedWaitUntil: { visible: Sign out, timeout: 30000 }
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: Open Condomix, timeout: 60000 }
-- back
+# The first one can close only the keyboard.
+- repeat: { times: 3, while: { visible: Open Condomix }, commands: [back] }
 - extendedWaitUntil: { visible: Unlock, timeout: 30000 }
 - takeScreenshot: 27-locked
 - tapOn: Unlock

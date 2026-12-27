@@ -35,7 +35,7 @@ appId: pt.condomix.app
 - tapOn: Fees, accounts and units
 - extendedWaitUntil: { visible: ".*(Balance|Charges|Ledger|Accounting).*", timeout: 40000, optional: true }
 - takeScreenshot: 22-office
-- tapOn: { text: "Navigate up|Back|.*Back.*", optional: true }
+- repeat: { times: 3, while: { notVisible: Announcements }, commands: [back] }
 - extendedWaitUntil: { visible: Announcements, timeout: 30000 }
 - tapOn: Announcements
 - tapOn: New announcement
