@@ -239,6 +239,22 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await page.getByRole('link', { name: 'Ver declaração' }).click()
   await expect(page.getByRole('heading', { name: 'Declaração de encargos e dívidas' })).toBeVisible()
 
+  await phone.getByRole('link', { name: 'Conta', exact: true }).click()
+  const copy = phone.waitForEvent('download')
+  await phone.getByRole('link', { name: 'descarregar os seus dados' }).click()
+  expect((await copy).suggestedFilename()).toBe('dados-pessoais.json')
+  await phone.getByRole('link', { name: 'Como tratamos os dados pessoais' }).click()
+  await expect(phone.getByRole('heading', { name: 'Privacidade' })).toBeVisible()
+
+  await page.goto('/pessoas')
+  await page.getByRole('button', { name: 'Nova pessoa' }).click()
+  await dialog.getByLabel('Nome').fill('Pessoa Enganada')
+  await dialog.getByRole('button', { name: 'Adicionar pessoa' }).click()
+  await page.getByRole('row', { name: 'Pessoa Enganada' }).getByRole('button', { name: 'Editar' }).click()
+  page.once('dialog', d => d.accept())
+  await dialog.getByRole('button', { name: 'Apagar dados pessoais' }).click()
+  await expect(page.getByText('Pessoa Enganada')).toHaveCount(0)
+
   // A building with quotas is archived, not deleted, and comes back.
   await page.goto('/condominios')
   await page.getByRole('button', { name: 'Editar' }).click()

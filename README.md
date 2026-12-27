@@ -32,6 +32,19 @@ The sample accounts are `admin@exemplo.pt` and `condomino@exemplo.pt`, both with
 
 While working on the pages, run `npm run dev` in `web/` next to the API.
 
+## Backups
+
+With Docker, the folder `copias` gets one copy of the database a day and keeps the last 14. They have everybody's data and password hashes, so keep the folder private, and copy it to another disk: a copy on the same computer is lost with it.
+
+```sh
+docker compose exec backup sh /backup.sh save     # a copy now
+docker compose stop app                           # to put a copy back
+docker compose run --rm backup sh /backup.sh restore condomix-2026-12-27.dump
+docker compose start app
+```
+
+Restoring first saves the current data as `antes-de-repor-….dump`. It also works on a new computer: put the copies in `copias` first. Data erased after a copy was made comes back with it, so erase it again.
+
 ## Test it
 
 ```sh
@@ -55,6 +68,7 @@ Rules to keep:
 - **Companies never mix.** Each record has a `CompanyId`. The app filters by it, and PostgreSQL checks it again with row-level security. A new table needs its own rules in its migration; a test fails without them. The database address has to be direct, never a transaction pooler.
 - **Money records are only added.** Corrections are opposite records. The app's database role cannot change or delete them.
 - **The books are worked out, not stored.** `Accounting.Journal` builds them from quotas, payments, invoices and manual entries, so they cannot disagree with the rest of the app. The account numbers follow the Portuguese SNC, which has no official plan for condominiums: ask an accountant to confirm them.
+- **Personal data can be copied and erased.** A new table that points to a person has to be added to `PrivacyEndpoints`, in the copy and in the check for records to keep. Update the privacy page when the app starts to use data in a new way.
 - **Meeting rules live in `Meetings`.** They follow articles 1422, 1425, 1430 and 1432 of the Civil Code. Staff choose the majority of each point.
 - **The social support index changes every year.** Add the new amount to `DebtRules` when it is published.
 - **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.
@@ -66,4 +80,4 @@ Rules to keep:
 2. On [Render](https://render.com), create a Blueprint from this repository. Fill in the connection string and the address (`Passkeys__Domain`, for example `condomix.onrender.com`).
 3. In the GitHub repository settings, add the variable `APP_URL` (`https://…`) and the secret `JOB_KEY`, with the value Render created for `Jobs__Key`. GitHub then issues the monthly quotas.
 
-The free host sleeps after 15 minutes without visits, so the first visit takes up to a minute. Neon's free plan can only go back 6 hours, so set up a backup before using real data.
+The free host sleeps after 15 minutes without visits, so the first visit takes up to a minute. Neon's free plan can only go back 6 hours, and the daily copy above only runs with Docker, so set up a backup before using real data.

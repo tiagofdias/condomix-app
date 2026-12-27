@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api, day, type Me } from '../api'
 import { addPasskey, canUsePasskeys } from '../passkeys'
 import { Dialog, Field, Form, InviteLink, Loaded, Select, Table, useApi, useSave } from '../ui'
@@ -20,6 +21,9 @@ export function AccountPage({ me }: { me: Me }) {
         {list.map(p => <tr key={p.id}><td>{p.name}</td><td>{day(p.createdAt)}</td><td className="end"><button onClick={() => confirm(`Remover "${p.name}"?`) && remove.mutate(p.id)}>Remover</button></td></tr>)}
       </Table>}</Loaded>
     </section>
+    <section><h2>Privacidade</h2>
+      {me.role === 'Owner' && <p>Pode <a href="/api/my/data" download>descarregar os seus dados</a>. Se algum estiver errado, peça à administração para o corrigir.</p>}
+      <p><Link to="/privacidade">Como tratamos os dados pessoais</Link></p></section>
   </>
 }
 

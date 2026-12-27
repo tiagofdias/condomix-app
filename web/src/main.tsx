@@ -2,7 +2,7 @@ import '@fontsource-variable/hanken-grotesk'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { api, ApiError, type Me } from './api'
 import { AccountPage, TeamPage } from './pages/account'
 import { StatementPage } from './pages/compliance'
@@ -13,6 +13,7 @@ import { MyDocuments } from './pages/documents'
 import { MyAccounts, ReceiptPage, UnitPage } from './pages/ledger'
 import { MyIncidents } from './pages/upkeep'
 import { PeoplePage } from './pages/people'
+import { PrivacyPage } from './pages/privacy'
 import { InvitePage, RegisterPage, SignInPage } from './pages/signin'
 import './styles.css'
 import { Brand, Loaded, useApi } from './ui'
@@ -43,6 +44,7 @@ function Pages() {
   if (me.error instanceof ApiError && me.error.status === 401) return <Routes>
     <Route path="/registar" element={<RegisterPage />} />
     <Route path="/convite" element={<InvitePage />} />
+    <Route path="/privacidade" element={<main id="content"><Link to="/entrar"><Brand /></Link><PrivacyPage /></main>} />
     <Route path="*" element={<SignInPage />} />
   </Routes>
   return <Loaded query={me}>{me => <Routes><Route element={<Shell me={me} />}>
@@ -64,6 +66,7 @@ function Pages() {
       <Route path="/pessoas" element={<PeoplePage />} />
     </>}
     {me.role === 'Admin' && <Route path="/equipa" element={<TeamPage />} />}
+    <Route path="/privacidade" element={<PrivacyPage />} />
     <Route path="/conta" element={<AccountPage me={me} />} />
     <Route path="*" element={<Navigate to={me.role === 'Owner' ? '/minha-conta' : '/condominios'} replace />} />
   </Route></Routes>}</Loaded>

@@ -13,7 +13,7 @@ function Welcome({ title, children }: { title: string; children: ReactNode }) {
           <path d="M0 0H40V40" fill="none" stroke="#16297033" strokeWidth=".6" /></g>
       </pattern></defs><rect width="100%" height="100%" fill="url(#wall)" />
     </svg>
-    <main><Brand /><h1>{title}</h1>{children}</main>
+    <main><Brand /><h1>{title}</h1>{children}<p className="quiet"><Link to="/privacidade">Privacidade</Link></p></main>
   </div>
 }
 

@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 # Condomix
 src/Condomix.Api/wwwroot/
 web/playwright-report/
+
+# Real data
+/copias/

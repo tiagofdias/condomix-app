@@ -24,10 +24,21 @@ export function PeoplePage() {
         <td>{p.name}</td><td>{p.units.map(u => <div key={u}>{u}</div>)}</td><td>{[p.email, p.phone].filter(Boolean).map(c => <div key={c}>{c}</div>)}</td>
         <td>{p.hasAccount ? 'Ativo' : 'Sem conta'}</td>
         <td className="end">{!p.hasAccount && p.email && <Dialog button="Convidar" title={`Convidar ${p.name}`}>{() => <Invite person={p} />}</Dialog>}
-          <Dialog button="Editar" title={p.name}>{close => <PersonForm person={p} done={close} />}</Dialog></td>
+          <Dialog button="Editar" title={p.name}>{close => <div className="stack"><PersonForm person={p} done={close} /><PersonData person={p} done={close} /></div>}</Dialog></td>
       </tr>)}
     </Table>}</Loaded>
   </>
+}
+
+function PersonData({ person, done }: { person: Person; done: () => void }) {
+  const erase = useSave(() => api(`/people/${person.id}/erase`, {}), done)
+  return <section><h3>Dados pessoais</h3>
+    <p><a href={`/api/people/${person.id}/data`} download>Descarregar uma cópia dos dados</a>, para entregar a esta pessoa se ela a pedir. Não inclui processos confidenciais.</p>
+    {person.units.length > 0 ? <p className="quiet">Só pode apagar os dados de quem já não é proprietário de nenhuma fração.</p> : <>
+      <p>Pode apagar o e-mail, o telefone e a conta. O nome e o NIF ficam se houver registos do condomínio que precisem deles.</p>
+      {erase.error && <p className="notice bad" role="alert">{erase.error.message}</p>}
+      <button className="start" disabled={erase.isPending} onClick={() => confirm(`Apagar os dados pessoais de ${person.name}? Não é possível desfazer.`) && erase.mutate(undefined)}>Apagar dados pessoais</button></>}
+  </section>
 }
 
 function Invite({ person }: { person: Person }) {
