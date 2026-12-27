@@ -12,5 +12,16 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: Host=database;Database=condomix;Username=condomix;Password=condomix
     ports: ['127.0.0.1:8080:8080']
+  # One copy a day in the folder "copias", for 14 days. See the README to put one back.
+  backup:
+    image: postgres:17
+    command: sh /backup.sh
+    init: true
+    restart: unless-stopped
+    depends_on: { database: { condition: service_healthy } }
+    environment: { PGHOST: database, PGUSER: condomix, PGPASSWORD: condomix, PGDATABASE: condomix, TZ: Europe/Lisbon }
+    volumes: ['./copias:/copias', './backup.sh:/backup.sh:ro']
+    # Docker Desktop shows it as unhealthy when the copies stop.
+    healthcheck: { test: 'test -n "$$(find /copias -name "condomix-*.dump" -mtime -2)"', interval: 1m, start_period: 5m }
 volumes:
   data:

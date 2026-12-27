@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Condomix.Api.Assemblies;
 using Condomix.Api.Auth;
+using Condomix.Api.Buildings;
 using Condomix.Api.Compliance;
 using Condomix.Api.Data;
 using Condomix.Api.Documents;
@@ -130,6 +131,7 @@ public static class FinanceEndpoints
         UpkeepEndpoints.Map(building);
         DocumentEndpoints.Map(building);
         WorkEndpoints.Map(building);
+        PrivacyEndpoints.Map(staff);
 
         // The owner page. Everything is limited to the person linked to the account.
         var mine = app.MapGroup("/my").RequireAuthorization(Access.Owner);
@@ -138,6 +140,7 @@ public static class FinanceEndpoints
         CaseEndpoints.MapOwner(mine);
         UpkeepEndpoints.MapOwner(mine);
         DocumentEndpoints.MapOwner(mine);
+        PrivacyEndpoints.MapOwner(mine);
         mine.MapGet("/accounts", (ClaimsPrincipal user, AccountViews views) => views.Accounts(null, user.PersonId()));
         mine.MapGet("/buildings/{id:guid}/accounts/{year:int}", async (Guid id, int year, ClaimsPrincipal user, AppDb db, AccountViews views) =>
         {

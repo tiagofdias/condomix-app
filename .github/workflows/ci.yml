@@ -42,5 +42,15 @@ jobs:
           docker compose up --build --detach
           curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health
           curl --fail --silent http://localhost:8080/ | grep Condomix
+      - name: Copy the database and put it back
+        run: |
+          docker compose exec -T database psql -U condomix -c "CREATE TABLE marker()"
+          docker compose exec -T backup sh /backup.sh save
+          docker compose exec -T database psql -U condomix -c "DROP TABLE marker; CREATE TABLE later()"
+          docker compose stop app
+          docker compose run --rm -T backup sh /backup.sh restore "condomix-$(TZ=Europe/Lisbon date +%F).dump"
+          docker compose start app
+          curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health
+          test "$(docker compose exec -T database psql -U condomix -tAc "SELECT to_regclass('marker') IS NOT NULL AND to_regclass('later') IS NULL")" = t
       - if: failure()
         run: docker compose logs
