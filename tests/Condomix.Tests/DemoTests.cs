@@ -14,6 +14,8 @@ public class DemoApp : App
     }
 }
 
+// In the same collection, so two apps never create the shared database role at the same moment.
+[Collection("app")]
 public class DemoTests(DemoApp app) : IClassFixture<DemoApp>
 {
     private async Task<HttpClient> Visit(bool asOwner = false, string language = "pt")
