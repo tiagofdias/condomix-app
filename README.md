@@ -17,6 +17,10 @@ Condominium management for small administration companies and their owners. The 
 
 It is free to use and runs on free plans.
 
+![The fees of a building: each month of each unit is a tile, paid, partly paid or overdue](demo/screenshots/website/02-fees.png)
+
+Try it at [condomix-demo.vercel.app](https://condomix-demo.vercel.app). The [demo folder](demo) has a video and screenshots of the website and the Android app.
+
 ## Run it
 
 With Docker: `docker compose up --build`, then open http://localhost:8080.
