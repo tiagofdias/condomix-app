@@ -10,27 +10,30 @@ namespace Condomix.Api.Data;
 /// <summary>Invented data for demos. The names, tax numbers and accounts do not belong to anyone.</summary>
 public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Ledger ledger, LisbonClock clock)
 {
-    public const string AdminEmail = "admin@exemplo.pt", OwnerEmail = "condomino@exemplo.pt", Password = "condomix-exemplo";
+    public const string Admin = "admin", Owner = "condomino", Password = "condomix-exemplo";
+    public static string Email(string who, string? key) => $"{who}{(key is null ? "" : "." + key)}@exemplo.pt";
 
-    public async Task Create()
+    /// <param name="key">Tells the companies of a public demo apart. Without it there is only one, with the accounts in the README.</param>
+    public async Task Create(string? key = null)
     {
-        if (await db.Users.AnyAsync(u => u.Email == AdminEmail)) return;
-        var company = new Company { Name = Say("Administração Exemplo", "Example Management"), Nif = "500000000" };
+        string admin = Email(Admin, key), owner = Email(Owner, key);
+        if (await db.Users.AnyAsync(u => u.Email == admin)) return;
+        var company = new Company { Name = Say("Administração Exemplo", "Example Management"), Nif = key is null ? "500000000" : NewNif() };
         tenant.CompanyId = company.Id;
         await using (var transaction = await db.Database.BeginTransactionAsync())
         {
             db.Add(company);
             await db.SaveChangesAsync();
-            await AddUser(new AppUser { FullName = "Alice Exemplo", Email = AdminEmail, Role = UserRole.Admin });
+            await AddUser(new AppUser { FullName = "Alice Exemplo", Email = admin, Role = UserRole.Admin });
             await transaction.CommitAsync();
         }
 
         var year = clock.Today.Year;
         string[] names = ["Bruno Teste", "Carla Teste", "Duarte Teste", "Elisa Teste", "Fábio Teste", "Graça Teste", "Hugo Teste", "Inês Teste"];
-        var people = names.Select(name => new Person { Name = name, Email = name == names[0] ? OwnerEmail : null }).ToList();
+        var people = names.Select(name => new Person { Name = name, Email = name == names[0] ? owner : null }).ToList();
         db.AddRange(people);
         await db.SaveChangesAsync();
-        await AddUser(new AppUser { FullName = names[0], Email = OwnerEmail, Role = UserRole.Owner, PersonId = people[0].Id });
+        await AddUser(new AppUser { FullName = names[0], Email = owner, Role = UserRole.Owner, PersonId = people[0].Id });
 
         var tiles = await AddBuilding("Edifício dos Azulejos", "Rua Inventada 12", "Porto", 14_400m,
             [("R/C Loja", UnitType.Shop, 160), ("1.º Esq", UnitType.Apartment, 145), ("1.º Dto", UnitType.Apartment, 145), ("2.º Esq", UnitType.Apartment, 145), ("2.º Dto", UnitType.Apartment, 145), ("3.º Esq", UnitType.Apartment, 130), ("3.º Dto", UnitType.Apartment, 130)], people, year);
@@ -43,6 +46,7 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
         for (var month = new DateOnly(year, 1, 5); month <= clock.Today && month.Year == year; month = month.AddMonths(1))
         {
             // The newest invoice of each supplier is still waiting to be paid.
+            db.ChangeTracker.Clear();
             MoneyAccount? paid = month.AddMonths(1) <= clock.Today ? MoneyAccount.Bank : null;
             await Expense(0, "6226", Say("Manutenção do elevador", "Lift maintenance"), 410m);
             await Expense(1, "6267", Say("Limpeza das escadas", "Cleaning the stairs"), 240m);
@@ -121,12 +125,20 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
             var paid = months.Take(Math.Max(0, months.Count - behind[i])).ToList();
             foreach (var month in paid)
             {
+                // Each save looks at everything still in memory, so finished records would make the next ones slower.
+                db.ChangeTracker.Clear();
                 var date = month.First().DueDate < clock.Today ? month.First().DueDate : clock.Today;
                 await ledger.AddPayment(unitId, null, date, month.Sum(c => c.Amount), PaymentMethod.Transfer, null);
             }
             if (behind[i] == 2 && months.Count > paid.Count) await ledger.AddPayment(unitId, null, clock.Today, 50m, PaymentMethod.Cash, Say("Pagamento parcial", "Partial payment"));
         }
         return building;
+    }
+
+    private static string NewNif()
+    {
+        var digits = $"5{Random.Shared.Next(10_000_000):0000000}";
+        return Enumerable.Range(0, 10).Select(check => digits + check).First(Domain.Identifiers.IsValidNif);
     }
 
     private async Task AddUser(AppUser user)

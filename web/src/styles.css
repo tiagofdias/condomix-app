@@ -23,7 +23,7 @@ button:hover, .upload:hover { background: var(--pale); }
 button.primary { background: var(--cobalt); color: var(--tile); } button.primary:hover { background: var(--deep); }
 button:disabled { opacity: .55; cursor: default; }
 .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1rem; border: 1.5px solid var(--cobalt); border-radius: 3px; font-weight: 600; text-decoration: none; } .button:hover { background: var(--pale); }
-td button.linklike { min-height: 0; padding: 0; border: 0; text-align: left; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; background: none; }
+button.linklike { min-height: 0; padding: 0; border: 0; text-align: left; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; background: none; }
 button.start { justify-self: start; align-self: start; }
 td:first-child:has(+ td.number) { min-width: 9rem; }
 .switch { display: flex; } .switch button + button { margin-left: -1.5px; } .switch button[aria-pressed=true] { background: var(--cobalt); color: var(--tile); }
@@ -35,6 +35,7 @@ button.plain { border-color: transparent; }
 .top > a { text-decoration: none; } .top nav { display: flex; flex: 1; gap: 1.25rem; }
 .top nav a, .tabs a { padding: .6rem 0; text-decoration: none; color: var(--quiet); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
 .top nav a:hover, .tabs a:hover { color: var(--cobalt); } .top nav a.active, .tabs a.active { color: var(--ink); border-color: var(--cobalt); }
+.demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1.5rem; padding: .5rem clamp(1rem, 4vw, 3rem); background: var(--ink); color: var(--tile); } .demo p { margin: 0; max-width: none; } .demo button { min-height: 2.25rem; padding: .3rem .8rem; background: none; border-color: var(--tile); color: var(--tile); } .demo button:hover { background: var(--cobalt); }
 .menu { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .groups { display: flex; width: fit-content; max-width: 100%; background: var(--pale); border-radius: 3px; } .groups a { padding: .55rem 1.1rem; color: var(--ink); font-weight: 600; text-decoration: none; border-radius: 3px; } .groups a:hover { color: var(--cobalt); } .groups a.active { background: var(--cobalt); color: #fff; }
 .text { white-space: pre-line; }

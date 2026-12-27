@@ -10,10 +10,22 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 
+// Vercel's Neon integration gives the address in this form. The other one it gives, DATABASE_URL, goes through a pooler.
+if (builder.Configuration["DATABASE_URL_UNPOOLED"] is { Length: > 0 } url && string.IsNullOrEmpty(builder.Configuration.GetConnectionString("Database")))
+{
+    var address = new Uri(url);
+    var login = address.UserInfo.Split(':', 2).Select(Uri.UnescapeDataString).ToArray();
+    builder.Configuration["ConnectionStrings:Database"] = new NpgsqlConnectionStringBuilder
+    {
+        Host = address.Host, Port = address.Port > 0 ? address.Port : 5432, Database = Uri.UnescapeDataString(address.AbsolutePath.Trim('/')),
+        Username = login[0], Password = login[1], SslMode = SslMode.VerifyFull,
+    }.ToString();
+}
 // A transaction pooler mixes sessions, and with them the companies.
 if (builder.Configuration.GetConnectionString("Database")?.Contains("-pooler.") == true)
     throw new InvalidOperationException("Use the direct database address, without \"-pooler\".");
@@ -30,6 +42,7 @@ services.AddScoped<AccountViews>();
 services.AddScoped<Accounting>();
 services.AddScoped<Condomix.Api.Compliance.Statements>();
 services.AddScoped<SampleData>();
+services.AddSingleton<Demo>();
 services.AddMemoryCache();
 services.AddHttpClient("email", c => c.Timeout = TimeSpan.FromSeconds(15));
 services.AddSingleton<Mailer>();
@@ -115,6 +128,15 @@ app.Use(async (context, next) =>
     Language.Set(context.Request.Query["lang"].ToString() is { Length: > 0 } asked ? asked : context.Request.Headers.AcceptLanguage.ToString());
     await next();
 });
+// A host that pauses the app between visits leaves dead database connections behind.
+var lastRequest = Environment.TickCount64;
+app.Use(async (context, next) =>
+{
+    if (Environment.TickCount64 - Interlocked.Exchange(ref lastRequest, Environment.TickCount64) > 60_000) NpgsqlConnection.ClearAllPools();
+    await next();
+});
+var demo = app.Services.GetRequiredService<Demo>();
+if (demo.Enabled) app.Use(next => context => demo.Guard(context, next));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
@@ -139,11 +161,13 @@ api.MapAuth();
 api.MapBuildings();
 api.MapFinance();
 api.MapJobs();
+demo.Map(api);
 api.MapFallback(() => Results.NotFound()).AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 if (args.Contains("migrate") || app.Configuration.GetValue<bool>("MigrateOnStart")) await Migrate(app.Services);
+if (demo.Enabled) await demo.EraseYesterday();
 Language.Set(args.Contains("en") ? "en" : null);
 if (args.Contains("sample")) await using (var scope = app.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<SampleData>().Create();
 if (args.Contains("migrate") || args.Contains("sample")) return;

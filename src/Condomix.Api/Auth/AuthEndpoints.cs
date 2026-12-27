@@ -16,7 +16,7 @@ public static class AuthEndpoints
     public record Forgot(string Email);
     public record PasskeyCredential(string Credential, string? Name = null);
     public record InviteStaff(string FullName, string Email, UserRole Role);
-    public record Me(Guid Id, string FullName, string Email, UserRole Role, string CompanyName, bool EmailEnabled);
+    public record Me(Guid Id, string FullName, string Email, UserRole Role, string CompanyName, bool EmailEnabled, bool Demo);
 
     public static void MapAuth(this IEndpointRouteBuilder app)
     {
@@ -74,11 +74,11 @@ public static class AuthEndpoints
 
         var account = app.MapGroup("/account");
         account.MapPost("/logout", async (SignInManager<AppUser> signIn) => { await signIn.SignOutAsync(); return Results.NoContent(); });
-        account.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDb db, Mailer mailer) =>
+        account.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDb db, Mailer mailer, Demo demo) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null) return Results.Unauthorized();
-            return Results.Ok(new Me(user.Id, user.FullName, user.Email!, user.Role, await db.Companies.Select(c => c.Name).SingleAsync(), mailer.Enabled));
+            return Results.Ok(new Me(user.Id, user.FullName, user.Email!, user.Role, await db.Companies.Select(c => c.Name).SingleAsync(), mailer.Enabled, demo.OtherAccount(user.Email!) is not null));
         });
         account.MapGet("/passkeys", async (ClaimsPrincipal principal, UserManager<AppUser> users) =>
         {
@@ -119,8 +119,10 @@ public static class AuthEndpoints
                 ? Results.Ok(new { path = await PasswordLinks.Create(users, user) }) : Results.NotFound());
     }
 
-    private static async Task<IResult> Register(RegisterCompany body, AppDb db, Tenant tenant, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    private static async Task<IResult> Register(RegisterCompany body, AppDb db, Tenant tenant, UserManager<AppUser> users, SignInManager<AppUser> signIn, Demo demo)
     {
+        // People would put real details in it.
+        if (demo.Enabled) return Problem("Na demonstração não se criam contas.", "The demo does not take new accounts.");
         if (string.IsNullOrWhiteSpace(body.CompanyName) || string.IsNullOrWhiteSpace(body.FullName)) return Problem("Preencha o nome da empresa e o seu nome.", "Fill in the company name and your name.");
         if (!Identifiers.IsValidNif(body.Nif)) return Problem("O NIF da empresa não é válido.", "The company's tax number (NIF) is not valid.");
         var company = new Company { Name = body.CompanyName.Trim(), Nif = body.Nif };

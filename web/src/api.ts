@@ -1,7 +1,7 @@
 import { lang, locale, t } from './lang'
 
 export type Role = 'Admin' | 'Staff' | 'Owner'
-export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string; emailEnabled: boolean }
+export type Me = { id: string; fullName: string; email: string; role: Role; companyName: string; emailEnabled: boolean; demo: boolean }
 export type BuildingSummary = { id: string; name: string; address: string; city: string; units: number; permilage: number; archived: boolean; hasRecords: boolean }
 export type Building = { id: string; name: string; address: string; postalCode: string; city: string; nif: string; iban: string; dueDay: number; archived: boolean }
 export type UnitType = keyof typeof unitTypes
