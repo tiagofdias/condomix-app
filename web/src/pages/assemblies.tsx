@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, choices, day, majorities, outcomes, thisYear, today, type AgendaItem, type Assembly, type AssemblySummary, type AttendanceRow, type Choice, type Majority, type Presence } from '../api'
-import { Area, Dialog, Field, Form, Loaded, Select, Table, useApi, type Values } from '../ui'
+import { api, choices, day, majorities, outcomes, thisYear, today, type AgendaItem, type Assembly, type AssemblySummary, type AttendanceRow, type Choice, type Majority, type NoticeEmail, type Presence } from '../api'
+import { Area, Dialog, Field, Form, Loaded, Select, Table, useApi, useMe, type Values } from '../ui'
 
 const hour = (time: string) => time.slice(0, 5).replace(':', 'h')
 const status = (a: { noticeSentOn: string | null; closedOn: string | null; date: string }) =>
@@ -67,14 +67,43 @@ export function AssemblyPage() {
 }
 
 function Notice({ a }: { a: Assembly }) {
+  const me = useMe()
   return <section><header><h2>Convocatória</h2><div className="actions">
     {!a.noticeSentOn && <Dialog button="Editar" title="Editar assembleia">{close => <AssemblyForm assembly={a} done={close} />}</Dialog>}
     <Link className="button" to={`/assembleias/${a.id}/convocatoria`}>Ver e imprimir</Link>
+    {me.data?.emailEnabled && !a.closedOn && a.date > today() && <Dialog button="Enviar por e-mail" title="Enviar a convocatória por e-mail">{close => <SendNotice a={a} close={close} />}</Dialog>}
     {!a.noticeSentOn && <Dialog button="Já enviei" title="Registar o envio" className="primary">{close => <Form submit="Registar envio" done={close} save={v => api(`/assemblies/${a.id}/send`, { sentOn: v.text('sentOn') })}>
       <p>Depois disto a convocatória deixa de se poder mudar e os condóminos com conta passam a vê-la.</p><Field label="Enviada em" name="sentOn" type="date" max={today()} defaultValue={today()} required /></Form>}</Dialog>}</div></header>
     {a.noticeSentOn ? <p className={a.lateNotice ? 'notice bad' : 'notice'}>Enviada em {day(a.noticeSentOn)}.{a.lateNotice && ` A lei pede 10 dias de antecedência, ou seja, até ${day(a.lastDayToSend)}. Um condómino pode contestar as decisões.`}</p>
       : <p className={a.lastDayToSend < today() ? 'notice bad' : 'notice'}>{a.lastDayToSend < today() ? `O prazo para enviar terminou em ${day(a.lastDayToSend)}. Escolha uma data mais tarde.` : `Envie até ${day(a.lastDayToSend)}, por carta registada ou entregue em mão com recibo assinado. O e-mail só serve para quem o pediu numa assembleia anterior.`}</p>}
-    <ol>{a.items.map(i => <li key={i.id}>{i.title}{i.majority !== 'None' && <small>{majorities[i.majority]}</small>}</li>)}</ol></section>
+    <ol>{a.items.map(i => <li key={i.id}>{i.title}{i.majority !== 'None' && <small>{majorities[i.majority]}</small>}</li>)}</ol>
+    {a.noticeSentOn && <Deliveries a={a} />}</section>
+}
+
+function SendNotice({ a, close }: { a: Assembly; close: () => void }) {
+  const owners = useApi<NoticeEmail[]>(`/assemblies/${a.id}/email`)
+  const [failed, setFailed] = useState<string[]>([])
+  if (failed.length > 0) return <p className="notice bad" role="alert">Não foi possível enviar a: {failed.join(', ')}. Tente mais tarde ou use carta registada. Os outros e-mails foram enviados.</p>
+  return <Loaded query={owners}>{list => {
+    const open = list.filter(p => !p.delivery)
+    const ready = open.filter(p => p.email)
+    if (ready.length === 0) return <p>Não há mais proprietários com e-mail na ficha.</p>
+    return <Form submit="Enviar por e-mail" done={(r: { failed: string[] }) => r.failed.length ? setFailed(r.failed) : close()} save={v => api<{ failed: string[] }>(`/assemblies/${a.id}/email`, { people: ready.filter(p => v.checked(p.id)).map(p => p.id) })}>
+      <p>Escolha só quem pediu a convocatória por e-mail numa assembleia anterior, com o endereço escrito na ata. Para os outros, a lei pede carta registada ou entrega em mão com recibo.</p>
+      <div className="stack">{ready.map(p => <label key={p.id} className="check"><input type="checkbox" name={p.id} defaultChecked={p.before} /><span>{p.name}<small>{p.email}</small></span></label>)}</div>
+      {!a.noticeSentOn && <p>Depois disto a convocatória deixa de se poder mudar.</p>}</Form>
+  }}</Loaded>
+}
+
+/** The law asks owners to confirm the email. Without it, a letter is the safe way. */
+function Deliveries({ a }: { a: Assembly }) {
+  const { data } = useApi<NoticeEmail[]>(`/assemblies/${a.id}/email`)
+  const sent = data?.filter(p => p.delivery) ?? []
+  return sent.length === 0 ? null : <><h3>Enviadas por e-mail</h3>
+    <p>Cada condómino tem de responder a dizer que recebeu. Se alguém não responder, envie-lhe também uma carta registada dentro do prazo.</p>
+    <Table head={['Condómino', 'Enviada em', 'Confirmada em', '']} empty="">{sent.map(p => <tr key={p.id}><td>{p.name}</td><td>{day(p.delivery!.sentOn)}</td><td>{p.delivery!.confirmedOn ? day(p.delivery!.confirmedOn) : 'Por confirmar'}</td>
+      <td className="end">{!p.delivery!.confirmedOn && <Dialog button="Confirmou" title={`Confirmação de ${p.name}`}>{close => <Form submit="Registar confirmação" done={close} save={v => api(`/assemblies/${a.id}/confirmed`, { personId: p.id, on: v.text('on') })}>
+        <Field label="Respondeu em" name="on" type="date" min={p.delivery!.sentOn} max={today()} defaultValue={today()} required /></Form>}</Dialog>}</td></tr>)}</Table></>
 }
 
 function Attendance({ a }: { a: Assembly }) {

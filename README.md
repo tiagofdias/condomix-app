@@ -32,6 +32,19 @@ The sample accounts are `admin@exemplo.pt` and `condomino@exemplo.pt`, both with
 
 While working on the pages, run `npm run dev` in `web/` next to the API.
 
+## Email
+
+Without it, invites and password links appear on the screen and the staff send them. To turn it on, create a free [Brevo](https://www.brevo.com) account (300 emails a day), confirm a sender address and create an API key. With Docker, put them in a file called `.env` next to `docker-compose.yml`, which git ignores:
+
+```sh
+EMAIL_KEY=...
+EMAIL_FROM=condominios@example.pt
+```
+
+On Render, fill in `Email__Key` and `Email__From`. Each company can send 100 emails a day, because anyone can register one. Links in emails start with `APP_URL`, or with the address Render gives.
+
+An administrator who forgot the password and has nobody else to ask can get a link with `docker compose exec app dotnet Condomix.Api.dll password-link admin@exemplo.pt`.
+
 ## Backups
 
 With Docker, the folder `copias` gets one copy of the database a day and keeps the last 14. They have everybody's data and password hashes, so keep the folder private, and copy it to another disk: a copy on the same computer is lost with it.
@@ -69,6 +82,7 @@ Rules to keep:
 - **Money records are only added.** Corrections are opposite records. The app's database role cannot change or delete them.
 - **The books are worked out, not stored.** `Accounting.Journal` builds them from quotas, payments, invoices and manual entries, so they cannot disagree with the rest of the app. The account numbers follow the Portuguese SNC, which has no official plan for condominiums: ask an accountant to confirm them.
 - **Personal data can be copied and erased.** A new table that points to a person has to be added to `PrivacyEndpoints`, in the copy and in the check for records to keep. Update the privacy page when the app starts to use data in a new way.
+- **Notices by email need proof.** The law only allows them for owners who asked for it in an earlier meeting, and each owner has to confirm. The staff choose who, and `NoticeDelivery` keeps both dates.
 - **Meeting rules live in `Meetings`.** They follow articles 1422, 1425, 1430 and 1432 of the Civil Code. Staff choose the majority of each point.
 - **The social support index changes every year.** Add the new amount to `DebtRules` when it is published.
 - **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.

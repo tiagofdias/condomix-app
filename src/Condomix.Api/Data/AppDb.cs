@@ -30,6 +30,7 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<Assembly> Assemblies => Set<Assembly>();
     public DbSet<AgendaItem> AgendaItems => Set<AgendaItem>();
     public DbSet<Attendance> Attendances => Set<Attendance>();
+    public DbSet<NoticeDelivery> NoticeDeliveries => Set<NoticeDelivery>();
     public DbSet<Vote> Votes => Set<Vote>();
     public DbSet<DebtStatement> DebtStatements => Set<DebtStatement>();
     public DbSet<InsurancePolicy> InsurancePolicies => Set<InsurancePolicy>();
@@ -98,6 +99,8 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<Attendance, Assembly>(builder, a => new { a.CompanyId, a.AssemblyId });
         Link<Attendance, Unit>(builder, a => new { a.CompanyId, a.UnitId });
         Link<Attendance, Person>(builder, a => new { a.CompanyId, a.PersonId });
+        Link<NoticeDelivery, Assembly>(builder, d => new { d.CompanyId, d.AssemblyId });
+        Link<NoticeDelivery, Person>(builder, d => new { d.CompanyId, d.PersonId });
         Link<Vote, AgendaItem>(builder, v => new { v.CompanyId, v.AgendaItemId });
         Link<Vote, Unit>(builder, v => new { v.CompanyId, v.UnitId });
         Link<DebtStatement, Unit>(builder, s => new { s.CompanyId, s.UnitId });
@@ -148,6 +151,7 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<ClosedYear>().HasIndex(c => new { c.BuildingId, c.Year }).IsUnique();
         builder.Entity<Attendance>().Property(a => a.Permilage).HasPrecision(7, 3);
         builder.Entity<Attendance>().HasIndex(a => new { a.AssemblyId, a.UnitId }).IsUnique();
+        builder.Entity<NoticeDelivery>().HasIndex(d => new { d.AssemblyId, d.PersonId }).IsUnique();
         builder.Entity<Vote>().HasIndex(v => new { v.AgendaItemId, v.UnitId }).IsUnique();
         builder.Entity<DebtStatement>().Property(s => s.Content).HasColumnType("jsonb");
         // One open request per unit, so asking twice does not start two deadlines.

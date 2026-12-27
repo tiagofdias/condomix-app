@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api, day, type Me } from '../api'
+import { api, day, type Link as InviteResult, type Me } from '../api'
 import { addPasskey, canUsePasskeys } from '../passkeys'
-import { Dialog, Field, Form, InviteLink, Loaded, Select, Table, useApi, useSave } from '../ui'
+import { Dialog, Field, Form, InviteLink, Loaded, PasswordLink, Select, Table, useApi, useSave } from '../ui'
 
 export function AccountPage({ me }: { me: Me }) {
   const passkeys = useApi<{ id: string; name: string; createdAt: string }[]>('/account/passkeys')
@@ -32,16 +32,17 @@ export function TeamPage() {
   return <>
     <header className="title"><h1>Equipa</h1>
       <Dialog button="Convidar pessoa" title="Convidar para a equipa" className="primary">{() => <Invite />}</Dialog></header>
-    <Loaded query={team}>{list => <Table head={['Nome', 'E-mail', 'Função', 'Estado']} empty="">
-      {list.map(u => <tr key={u.id}><td>{u.fullName}</td><td>{u.email}</td><td>{u.role === 'Admin' ? 'Administrador' : 'Colaborador'}</td><td>{u.active ? 'Ativo' : 'Convite por aceitar'}</td></tr>)}
+    <Loaded query={team}>{list => <Table head={['Nome', 'E-mail', 'Função', 'Estado', '']} empty="">
+      {list.map(u => <tr key={u.id}><td>{u.fullName}</td><td>{u.email}</td><td>{u.role === 'Admin' ? 'Administrador' : 'Colaborador'}</td><td>{u.active ? 'Ativo' : 'Convite por aceitar'}</td>
+        <td className="end">{u.active && <Dialog button="Nova palavra-passe" title={`Nova palavra-passe para ${u.fullName}`}>{() => <PasswordLink path={`/team/${u.id}/password-link`} name={u.fullName} />}</Dialog>}</td></tr>)}
     </Table>}</Loaded>
   </>
 }
 
 function Invite() {
-  const [path, setPath] = useState<string>()
-  if (path) return <InviteLink path={path} />
-  return <Form submit="Criar convite" save={v => api<{ path: string }>('/team', { fullName: v.text('name'), email: v.text('email'), role: v.text('role') })} done={r => setPath(r.path)}>
+  const [link, setLink] = useState<InviteResult>()
+  if (link) return <InviteLink {...link} />
+  return <Form submit="Criar convite" save={v => api<InviteResult>('/team', { fullName: v.text('name'), email: v.text('email'), role: v.text('role') })} done={r => setLink(r)}>
     <Field label="Nome" name="name" required />
     <Field label="E-mail" name="email" type="email" required />
     <Select label="Função" name="role" options={[['Staff', 'Colaborador'], ['Admin', 'Administrador (também gere a equipa)']]} />

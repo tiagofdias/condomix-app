@@ -255,6 +255,23 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await dialog.getByRole('button', { name: 'Apagar dados pessoais' }).click()
   await expect(page.getByText('Pessoa Enganada')).toHaveCount(0)
 
+  // Email is off here, so the staff share the link for a new password.
+  await page.getByRole('row', { name: 'Bruno Teste' }).getByRole('button', { name: 'Nova palavra-passe' }).click()
+  await dialog.getByRole('button', { name: 'Criar link' }).click()
+  const forgot = await dialog.getByLabel('Link para a palavra-passe').inputValue()
+  await dialog.getByRole('button', { name: 'Fechar' }).click()
+  const lost = await (await browser.newContext()).newPage()
+  await lost.goto('/entrar')
+  await lost.getByRole('link', { name: 'Esqueci-me da palavra-passe' }).click()
+  await expect(lost.getByRole('heading', { name: 'Recuperar a palavra-passe' })).toBeVisible()
+  await lost.getByLabel('E-mail').fill(`alice${nif}@exemplo.pt`)
+  await lost.getByRole('button', { name: 'Enviar link' }).click()
+  await expect(lost.getByRole('alert')).toContainText('Peça à administração')
+  await lost.goto(forgot)
+  await lost.getByLabel('Palavra-passe nova').fill('outra frase longa')
+  await lost.getByRole('button', { name: 'Guardar e entrar' }).click()
+  await expect(lost.getByRole('heading', { name: 'As minhas frações' })).toBeVisible()
+
   // A building with quotas is archived, not deleted, and comes back.
   await page.goto('/condominios')
   await page.getByRole('button', { name: 'Editar' }).click()

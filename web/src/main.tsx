@@ -14,9 +14,9 @@ import { MyAccounts, ReceiptPage, UnitPage } from './pages/ledger'
 import { MyIncidents } from './pages/upkeep'
 import { PeoplePage } from './pages/people'
 import { PrivacyPage } from './pages/privacy'
-import { InvitePage, RegisterPage, SignInPage } from './pages/signin'
+import { ForgotPage, InvitePage, NewPasswordPage, RegisterPage, SignInPage } from './pages/signin'
 import './styles.css'
-import { Brand, Loaded, useApi } from './ui'
+import { Brand, Loaded, useMe } from './ui'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500) } } })
 
@@ -40,14 +40,16 @@ function Shell({ me }: { me: Me }) {
 }
 
 function Pages() {
-  const me = useApi<Me>('/account/me')
-  if (me.error instanceof ApiError && me.error.status === 401) return <Routes>
+  const me = useMe()
+  if (me.data === null) return <Routes>
     <Route path="/registar" element={<RegisterPage />} />
+    <Route path="/recuperar" element={<ForgotPage />} />
+    <Route path="/nova-palavra-passe" element={<NewPasswordPage />} />
     <Route path="/convite" element={<InvitePage />} />
     <Route path="/privacidade" element={<main id="content"><Link to="/entrar"><Brand /></Link><PrivacyPage /></main>} />
     <Route path="*" element={<SignInPage />} />
   </Routes>
-  return <Loaded query={me}>{me => <Routes><Route element={<Shell me={me} />}>
+  return <Loaded query={me}>{me => me && <Routes><Route path="/nova-palavra-passe" element={<NewPasswordPage />} /><Route element={<Shell me={me} />}>
     {me.role === 'Owner' ? <><Route path="/minha-conta" element={<MyAccounts />} /><Route path="/recibo/:unitId/:paymentId" element={<ReceiptPage source="/my/accounts" />} />
       <Route path="/declaracao/:id" element={<StatementPage source="/my/statements" />} />
       <Route path="/ocorrencias" element={<MyIncidents />} />

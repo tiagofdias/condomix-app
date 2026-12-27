@@ -132,12 +132,15 @@ public static class BuildingEndpoints
         people.MapPost("/", async (PersonInput body, AppDb db) => await SavePerson(new Person(), body, db));
         people.MapPut("/{id:guid}", async (Guid id, PersonInput body, AppDb db) =>
             await db.People.SingleOrDefaultAsync(p => p.Id == id) is { } person ? await SavePerson(person, body, db) : Results.NotFound());
-        people.MapPost("/{id:guid}/invite", async (Guid id, AppDb db, UserManager<AppUser> users) =>
+        people.MapPost("/{id:guid}/invite", async (Guid id, AppDb db, UserManager<AppUser> users, CompanyMail mail) =>
         {
             if (await db.People.SingleOrDefaultAsync(p => p.Id == id) is not { } person) return Results.NotFound();
             if (person.Email is null) return Problem("Adicione primeiro o e-mail desta pessoa.");
-            return await Invite(new AppUser { FullName = person.Name, Email = person.Email, Role = UserRole.Owner, PersonId = person.Id, CompanyId = person.CompanyId }, users, db);
+            return await Invite(new AppUser { FullName = person.Name, Email = person.Email, Role = UserRole.Owner, PersonId = person.Id, CompanyId = person.CompanyId }, users, db, mail);
         });
+        people.MapPost("/{id:guid}/password-link", async (Guid id, Tenant tenant, AppDb db, UserManager<AppUser> users) =>
+            await db.Users.SingleOrDefaultAsync(u => u.PersonId == id && u.CompanyId == tenant.CompanyId && u.PasswordHash != null) is { } user
+                ? Results.Ok(new { path = await PasswordLinks.Create(users, user) }) : Results.NotFound());
     }
 
     private static async Task<IResult> SavePerson(Person person, PersonInput body, AppDb db)

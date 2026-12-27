@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, day, incidentStates, today, type Announcement, type Incident, type Maintenance, type Supplier } from '../api'
-import { Area, Dialog, Field, Form, Loaded, Select, useApi, useSave, type Values } from '../ui'
+import { Area, Dialog, Field, Form, Loaded, Select, useApi, useMe, useSave, type Values } from '../ui'
 
 const image = '.jpg,.jpeg,.png', file = '.pdf,.jpg,.jpeg,.png,.doc,.docx'
 /** Puts the named fields in a form that can carry a file. */
@@ -88,10 +89,15 @@ function TaskForm({ id, task, done }: { id: string; task?: Maintenance; done: ()
 
 export function AnnouncementsTab({ id }: { id: string }) {
   const announcements = useApi<Announcement[]>(`/buildings/${id}/announcements`)
+  const me = useMe()
+  const [sent, setSent] = useState<{ emailed: number; failed: string[] }>()
   const remove = useSave((item: string) => api(`/buildings/${id}/announcements/${item}/remove`, {}))
-  return <section><header><h2>Avisos</h2><Dialog button="Novo aviso" title="Novo aviso" className="primary">{close => <Form submit="Publicar aviso" done={close} save={v => api(`/buildings/${id}/announcements`, { title: v.text('title'), text: v.text('text'), until: v.text('until') || null })}>
-      <Field label="Título" name="title" placeholder="Corte de água" required /><Area label="Texto" name="text" rows={5} required /><Field label="Mostrar até (opcional)" name="until" type="date" min={today()} /></Form>}</Dialog></header>
-    <p>Aparecem na primeira página da conta de cada condómino. Não seguem por e-mail e não servem de convocatória nem de aviso obrigatório por lei.</p>
+  return <section><header><h2>Avisos</h2><Dialog button="Novo aviso" title="Novo aviso" className="primary">{close => <Form submit="Publicar aviso" done={(r: { emailed: number; failed: string[] }) => { setSent(r); close() }} save={v => api<{ emailed: number; failed: string[] }>(`/buildings/${id}/announcements`, { email: v.checked('email'), title: v.text('title'), text: v.text('text'), until: v.text('until') || null })}>
+      <Field label="Título" name="title" placeholder="Corte de água" required /><Area label="Texto" name="text" rows={5} required /><Field label="Mostrar até (opcional)" name="until" type="date" min={today()} />
+      {me.data?.emailEnabled && <label className="check"><input type="checkbox" name="email" />Enviar também por e-mail aos condóminos</label>}</Form>}</Dialog></header>
+    {sent && sent.emailed > 0 && <p className="notice" role="status">Aviso enviado por e-mail a {sent.emailed === 1 ? '1 condómino' : `${sent.emailed} condóminos`}.</p>}
+    {sent && sent.failed.length > 0 && <p className="notice bad" role="alert">O aviso foi publicado, mas não foi possível enviar o e-mail a: {sent.failed.join(', ')}.</p>}
+    <p>Aparecem na primeira página da conta de cada condómino. Não servem de convocatória nem de aviso obrigatório por lei.</p>
     {remove.error && <p className="notice bad" role="alert">{remove.error.message}</p>}
     <Loaded query={announcements}>{list => list.length === 0 ? <p className="empty">Ainda não há avisos.</p> : <>{list.map(a => <article key={a.id}><header className="title"><div><h3>{a.title}</h3>
       <p>Publicado em {day(a.publishedOn)}.{a.until && (a.until < today() ? ` Deixou de aparecer em ${day(a.until)}.` : ` Aparece até ${day(a.until)}.`)}</p></div>
