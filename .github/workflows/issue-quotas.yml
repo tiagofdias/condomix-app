@@ -1,0 +1,19 @@
+name: Issue quotas
+# The free host has no timer of its own, so GitHub calls it once a day. Running it twice changes nothing.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  issue:
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call the app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          JOB_KEY: ${{ secrets.JOB_KEY }}
+        # The first call can take a minute, while the free host wakes up.
+        run: curl --fail-with-body --silent --show-error --max-time 180 --retry 3 --retry-delay 30 --retry-all-errors -X POST -H "X-Job-Key: $JOB_KEY" "$APP_URL/api/jobs/issue-quotas"

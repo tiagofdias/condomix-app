@@ -1,0 +1,113 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const password = 'uma frase longa'
+
+function newNif() {
+  const digits = '5' + String(Date.now()).slice(-7)
+  const rest = [...digits].reduce((sum, d, i) => sum + Number(d) * (9 - i), 0) % 11
+  return digits + (rest < 2 ? 0 : 11 - rest)
+}
+
+async function addPasskeyDevice(page: Page) {
+  const client = await page.context().newCDPSession(page)
+  await client.send('WebAuthn.enable')
+  await client.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })
+}
+
+test('a company sets up a building, collects quotas and invites an owner', async ({ page, browser }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('status of 4')) errors.push(m.text()) })
+  page.on('pageerror', e => errors.push(e.message))
+  const nif = newNif()
+  const dialog = page.getByRole('dialog')
+
+  await page.goto('/registar')
+  await page.getByLabel('Nome da empresa').fill('Administração Teste')
+  await page.getByLabel('NIF da empresa').fill(nif)
+  await page.getByLabel('O seu nome').fill('Alice Teste')
+  await page.getByLabel('E-mail').fill(`alice${nif}@exemplo.pt`)
+  await page.getByLabel('Palavra-passe').fill(password)
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.getByText('Comece por adicionar o primeiro condomínio')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Novo condomínio' }).click()
+  await dialog.getByLabel('Nome').fill('Edifício Teste')
+  await dialog.getByLabel('Morada').fill('Rua Inventada 1')
+  await dialog.getByLabel('Código postal').fill('4000-001')
+  await dialog.getByLabel('Localidade').fill('Porto')
+  await dialog.getByLabel('NIF do condomínio').fill('900000007')
+  await dialog.getByLabel('IBAN').fill('PT50 0002 0123 1234 5678 9015 4')
+  await dialog.getByRole('button', { name: 'Criar condomínio' }).click()
+
+  for (const [label, permilage] of [['R/C', '400,5'], ['1.º', '599,5']]) {
+    await page.getByRole('button', { name: 'Nova fração' }).click()
+    await dialog.getByLabel('Identificação').fill(label)
+    await dialog.getByLabel('Permilagem').fill(permilage)
+    await dialog.getByRole('button', { name: 'Adicionar fração' }).click()
+    await expect(page.getByRole('link', { name: label })).toBeVisible()
+  }
+  await expect(page.getByText('Permilagem: 1000 de 1000')).toBeVisible()
+
+  for (const [label, name] of [['R/C', 'Bruno Teste'], ['1.º', 'Carla Teste']]) {
+    await page.getByRole('row', { name: label }).getByRole('button', { name: 'Definir proprietário' }).click()
+    await dialog.getByRole('button', { name: 'Adicionar pessoa nova' }).click()
+    await dialog.getByLabel('Nome').fill(name)
+    await dialog.getByLabel('E-mail').fill(`${name[0]}${nif}@exemplo.pt`)
+    await dialog.getByRole('button', { name: 'Adicionar pessoa' }).click()
+    await expect(dialog.getByLabel('Proprietário', { exact: true })).toContainText(name)
+    await dialog.getByRole('button', { name: 'Guardar proprietário' }).click()
+    await expect(page.getByRole('cell', { name })).toBeVisible()
+  }
+
+  await page.getByRole('link', { name: 'Contas', exact: true }).click()
+  await page.getByRole('button', { name: 'Aprovar orçamento' }).click()
+  await dialog.getByLabel('Despesas previstas para 12 meses').fill('1.200,00')
+  await dialog.getByRole('button', { name: 'Aprovar orçamento' }).click()
+  await expect(page.getByRole('row', { name: /janeiro 1 200,00 €/ })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Quotas', exact: true }).click()
+  await page.getByRole('button', { name: 'Emitir quotas em falta' }).click()
+  await expect(page.getByRole('status')).toContainText('emitida')
+
+  // One transfer arrives with the unit's reference: 40,05 of quota plus 4,01 of reserve.
+  await page.getByRole('link', { name: 'Frações', exact: true }).click()
+  const reference = await page.getByRole('row', { name: 'R/C' }).getByText(/^CDX/).innerText()
+  const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date()).split('-').reverse().join('-')
+  await page.getByRole('link', { name: 'Banco' }).click()
+  await page.getByLabel('Importar extrato').setInputFiles({ name: 'extrato.csv', mimeType: 'text/csv', buffer: Buffer.from(`Data;Descrição;Valor\n${now};TRF ${reference};44,06\n${now};Eletricidade;-20,00\n`, 'latin1') })
+  await expect(page.getByText('Reconhecida pela referência.')).toBeVisible()
+  await page.getByRole('button', { name: 'Registar pagamento' }).click()
+  await expect(page.getByText('Não há entradas por associar.')).toBeVisible()
+  await page.getByRole('link', { name: 'Quotas', exact: true }).click()
+  await expect(page.getByRole('row', { name: 'R/C' }).getByText('Paga: 44,06 € de 44,06 €')).toHaveCount(1)
+
+  // The owner accepts the invite, adds a passkey, and signs in with it.
+  await page.getByRole('link', { name: 'Pessoas' }).click()
+  await page.getByRole('row', { name: 'Bruno' }).getByRole('button', { name: 'Convidar' }).click()
+  await dialog.getByRole('button', { name: 'Criar convite' }).click()
+  const invite = await dialog.getByLabel('Link do convite').inputValue()
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-PT' })).newPage()
+  await addPasskeyDevice(phone)
+  await phone.goto(invite)
+  await phone.getByLabel('Palavra-passe').fill(password)
+  await phone.getByRole('button', { name: 'Entrar' }).click()
+  await expect(phone.getByRole('heading', { name: 'R/C, Edifício Teste' })).toBeVisible()
+  await expect(phone.getByText('1.º')).toHaveCount(0)
+  await phone.getByRole('link', { name: 'Ver recibo 1' }).click()
+  await expect(phone.getByRole('heading', { name: 'Recibo n.º 1' })).toBeVisible()
+  await expect(phone.getByText('44,06 €')).toBeVisible()
+
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await phone.getByRole('link', { name: 'Conta', exact: true }).click()
+  await phone.getByRole('button', { name: 'Adicionar chave de acesso' }).click()
+  await phone.getByRole('dialog').getByLabel('Nome').fill('Telemóvel')
+  await phone.getByRole('button', { name: 'Continuar' }).click()
+  await expect(phone.getByRole('cell', { name: 'Telemóvel' })).toBeVisible()
+  await phone.getByRole('button', { name: 'Sair' }).click()
+  await phone.getByRole('button', { name: 'Entrar com chave de acesso' }).click()
+  await expect(phone.getByRole('heading', { name: 'As minhas frações' })).toBeVisible()
+  expect(errors).toEqual([])
+})

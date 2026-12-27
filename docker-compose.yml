@@ -1,0 +1,16 @@
+# For trying the app on your own computer: docker compose up --build, then http://localhost:8080
+services:
+  database:
+    image: postgres:17
+    environment: { POSTGRES_USER: condomix, POSTGRES_PASSWORD: condomix }
+    healthcheck: { test: pg_isready -U condomix, interval: 2s, retries: 20 }
+    volumes: [data:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on: { database: { condition: service_healthy } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: Host=database;Database=condomix;Username=condomix;Password=condomix
+    ports: ['127.0.0.1:8080:8080']
+volumes:
+  data:

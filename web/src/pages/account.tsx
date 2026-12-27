@@ -1,0 +1,45 @@
+import { useState } from 'react'
+import { api, day, type Me } from '../api'
+import { addPasskey, canUsePasskeys } from '../passkeys'
+import { Dialog, Field, Form, InviteLink, Loaded, Select, Table, useApi, useSave } from '../ui'
+
+export function AccountPage({ me }: { me: Me }) {
+  const passkeys = useApi<{ id: string; name: string; createdAt: string }[]>('/account/passkeys')
+  const remove = useSave((id: string) => api('/account/passkeys/remove', { credential: id }))
+  return <>
+    <h1>{me.fullName}</h1>
+    <p>{me.email}, {me.companyName}</p>
+    <section><header><h2>Chaves de acesso</h2>
+      {canUsePasskeys && <Dialog button="Adicionar chave de acesso" title="Adicionar chave de acesso">{close =>
+        <Form submit="Continuar" done={close} save={v => addPasskey(v.text('name'))}>
+          <Field label="Nome" name="name" placeholder="O meu telemóvel" hint="Ajuda a saber que dispositivo é." />
+        </Form>}</Dialog>}</header>
+      <p>Entre com a impressão digital, o rosto ou o PIN do dispositivo, sem escrever a palavra-passe.</p>
+      {remove.error && <p className="notice bad" role="alert">{remove.error.message}</p>}
+      <Loaded query={passkeys}>{list => <Table head={['Nome', 'Adicionada', '']} empty="Ainda não tem chaves de acesso.">
+        {list.map(p => <tr key={p.id}><td>{p.name}</td><td>{day(p.createdAt)}</td><td className="end"><button onClick={() => confirm(`Remover "${p.name}"?`) && remove.mutate(p.id)}>Remover</button></td></tr>)}
+      </Table>}</Loaded>
+    </section>
+  </>
+}
+
+export function TeamPage() {
+  const team = useApi<{ id: string; fullName: string; email: string; role: string; active: boolean }[]>('/team')
+  return <>
+    <header className="title"><h1>Equipa</h1>
+      <Dialog button="Convidar pessoa" title="Convidar para a equipa" className="primary">{() => <Invite />}</Dialog></header>
+    <Loaded query={team}>{list => <Table head={['Nome', 'E-mail', 'Função', 'Estado']} empty="">
+      {list.map(u => <tr key={u.id}><td>{u.fullName}</td><td>{u.email}</td><td>{u.role === 'Admin' ? 'Administrador' : 'Colaborador'}</td><td>{u.active ? 'Ativo' : 'Convite por aceitar'}</td></tr>)}
+    </Table>}</Loaded>
+  </>
+}
+
+function Invite() {
+  const [path, setPath] = useState<string>()
+  if (path) return <InviteLink path={path} />
+  return <Form submit="Criar convite" save={v => api<{ path: string }>('/team', { fullName: v.text('name'), email: v.text('email'), role: v.text('role') })} done={r => setPath(r.path)}>
+    <Field label="Nome" name="name" required />
+    <Field label="E-mail" name="email" type="email" required />
+    <Select label="Função" name="role" options={[['Staff', 'Colaborador'], ['Admin', 'Administrador (também gere a equipa)']]} />
+  </Form>
+}
