@@ -388,6 +388,31 @@ namespace Condomix.Api.Data.Migrations
                     b.ToTable("Charges");
                 });
 
+            modelBuilder.Entity("Condomix.Api.Data.ClosedYear", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuildingId", "Year")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "BuildingId");
+
+                    b.ToTable("ClosedYears");
+                });
+
             modelBuilder.Entity("Condomix.Api.Data.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -419,16 +444,16 @@ namespace Condomix.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
                     b.Property<Guid>("BuildingId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("text");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
@@ -440,15 +465,20 @@ namespace Condomix.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasColumnType("text");
+
                     b.Property<bool>("PaidFromReserve")
                         .HasColumnType("boolean");
 
                     b.Property<Guid?>("ReversesExpenseId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Supplier")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -459,7 +489,113 @@ namespace Condomix.Api.Data.Migrations
 
                     b.HasIndex("CompanyId", "ReversesExpenseId");
 
+                    b.HasIndex("CompanyId", "SupplierId");
+
                     b.ToTable("Expenses");
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ExpensePayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReversesExpensePaymentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReversesExpensePaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "ExpenseId");
+
+                    b.HasIndex("CompanyId", "ReversesExpensePaymentId");
+
+                    b.ToTable("ExpensePayments");
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ManualEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ReversesManualEntryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReversesManualEntryId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "BuildingId");
+
+                    b.HasIndex("CompanyId", "ReversesManualEntryId");
+
+                    b.ToTable("ManualEntries");
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ManualLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Credit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("Debit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("ManualEntryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "ManualEntryId");
+
+                    b.ToTable("ManualLines");
                 });
 
             modelBuilder.Entity("Condomix.Api.Data.Ownership", b =>
@@ -574,6 +710,36 @@ namespace Condomix.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("People");
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.Supplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Iban")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nif")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Suppliers");
                 });
 
             modelBuilder.Entity("Condomix.Api.Data.Unit", b =>
@@ -861,6 +1027,22 @@ namespace Condomix.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Condomix.Api.Data.ClosedYear", b =>
+                {
+                    b.HasOne("Condomix.Api.Data.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.Building", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "BuildingId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Condomix.Api.Data.Expense", b =>
                 {
                     b.HasOne("Condomix.Api.Data.Company", null)
@@ -881,6 +1063,73 @@ namespace Condomix.Api.Data.Migrations
                         .HasForeignKey("CompanyId", "ReversesExpenseId")
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Condomix.Api.Data.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "SupplierId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ExpensePayment", b =>
+                {
+                    b.HasOne("Condomix.Api.Data.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ExpenseId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.ExpensePayment", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ReversesExpensePaymentId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ManualEntry", b =>
+                {
+                    b.HasOne("Condomix.Api.Data.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.Building", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "BuildingId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.ManualEntry", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ReversesManualEntryId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.ManualLine", b =>
+                {
+                    b.HasOne("Condomix.Api.Data.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Condomix.Api.Data.ManualEntry", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ManualEntryId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Condomix.Api.Data.Ownership", b =>
@@ -936,6 +1185,15 @@ namespace Condomix.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Condomix.Api.Data.Person", b =>
+                {
+                    b.HasOne("Condomix.Api.Data.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Condomix.Api.Data.Supplier", b =>
                 {
                     b.HasOne("Condomix.Api.Data.Company", null)
                         .WithMany()

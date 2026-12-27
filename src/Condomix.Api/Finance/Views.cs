@@ -7,7 +7,7 @@ namespace Condomix.Api.Finance;
 public record PaymentView(Guid Id, int ReceiptNumber, DateOnly Date, decimal Amount, PaymentMethod Method, string? Note, bool Cancelled, bool IsReversal);
 public record AccountView(Guid UnitId, string UnitLabel, string BuildingName, Guid BuildingId, string BuildingNif, string Iban, string PaymentReference,
     Guid PersonId, string PersonName, bool CurrentOwner, decimal DueNow, decimal Credit, IReadOnlyList<ChargeStatus> Charges, IReadOnlyList<PaymentView> Payments);
-public record DebtView(Guid UnitId, string UnitLabel, Guid PersonId, string PersonName, decimal Total, DateOnly OldestDueDate, int DaysLate, DateOnly LegalDeadline, int DaysToLegalDeadline);
+public record DebtView(Guid UnitId, string UnitLabel, Guid PersonId, string PersonName, decimal Total, DateOnly OldestDueDate, int DaysLate, DateOnly LegalDeadline, int DaysToLegalDeadline, decimal LegalMinimum);
 public record MonthCell(int Month, decimal Amount, decimal Paid, string Status);
 public record MapRow(Guid UnitId, string UnitLabel, string? OwnerName, IReadOnlyList<MonthCell> Months);
 public record YearAccounts(int Year, decimal BudgetedQuotas, decimal BudgetedReserve, decimal ChargedQuotas, decimal ChargedReserve, decimal ChargedExtra,
@@ -48,7 +48,7 @@ public class AccountViews(AppDb db, Ledger ledger, LisbonClock clock)
             var oldest = g.Min(c => c.DueDate);
             var deadline = DebtRules.LegalActionDeadline(oldest);
             return new DebtView(g.Key.UnitId, units[g.Key.UnitId], g.Key.PersonId, names[g.Key.PersonId], g.Sum(c => c.Outstanding),
-                oldest, today.DayNumber - oldest.DayNumber, deadline, deadline.DayNumber - today.DayNumber);
+                oldest, today.DayNumber - oldest.DayNumber, deadline, deadline.DayNumber - today.DayNumber, DebtRules.LegalActionMinimum(today.Year));
         }).OrderByDescending(d => d.DaysLate).ThenBy(d => d.UnitLabel).ToList();
     }
 
@@ -95,8 +95,9 @@ public class AccountViews(AppDb db, Ledger ledger, LisbonClock clock)
         var inYear = expenses.Where(x => x.Date >= start && x.Date < end);
         // The fund carries over from year to year, so its balance counts everything paid into it so far.
         var reserveIn = await db.Allocations.Join(db.Charges.Where(c => c.Kind == ChargeKind.Reserve && units.Contains(c.UnitId)), a => a.ChargeId, c => c.Id, (a, c) => a.Amount).SumAsync();
+        var reserveAdjustments = await db.ManualLines.Where(l => l.Account == ChartOfAccounts.ReserveFund && db.ManualEntries.Any(m => m.Id == l.ManualEntryId && m.BuildingId == buildingId)).SumAsync(l => l.Credit - l.Debit);
         return new YearAccounts(year, budgetedQuotas, budgetedReserve, Charged(ChargeKind.Quota), Charged(ChargeKind.Reserve), Charged(ChargeKind.Extra), received,
             await inYear.Where(x => !x.PaidFromReserve).SumAsync(x => x.Amount), await inYear.Where(x => x.PaidFromReserve).SumAsync(x => x.Amount),
-            reserveIn - await expenses.Where(x => x.PaidFromReserve).SumAsync(x => x.Amount));
+            reserveIn + reserveAdjustments - await expenses.Where(x => x.PaidFromReserve).SumAsync(x => x.Amount));
     }
 }

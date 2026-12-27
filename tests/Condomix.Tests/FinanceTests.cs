@@ -123,6 +123,7 @@ public class FinanceTests(App app) : IDisposable
         await s.Pay(s.UnitB, 132);
         var debt = Assert.Single((await s.Staff.Get($"/buildings/{s.Building}/debts")).EnumerateArray());
         Assert.Equal(("Bruno", 198m, "2026-01-08", 71m, "2026-04-08", 19m), (debt.Text("personName"), debt.Number("total"), debt.Text("oldestDueDate"), debt.Number("daysLate"), debt.Text("legalDeadline"), debt.Number("daysToLegalDeadline")));
+        Assert.Equal(537.13m, debt.Number("legalMinimum"));
     }
 
     [Fact]
@@ -132,8 +133,9 @@ public class FinanceTests(App app) : IDisposable
         await s.Issue();
         await s.Pay(s.UnitA, 66);
         await s.Staff.Post($"/buildings/{s.Building}/extra-charges", new { description = "Obras na cobertura", amount = 1000.01, dueDate = "2026-06-30" });
+        var supplier = (await s.Staff.Post("/suppliers", new { name = "Loja" })).Id();
         foreach (var (amount, reserve) in new[] { (80m, false), (5m, true) })
-            await s.Staff.Post($"/buildings/{s.Building}/expenses", new { date = "2026-02-01", supplier = "Loja", category = "Limpeza", description = "Material", amount, paidFromReserve = reserve });
+            await s.Staff.Post($"/buildings/{s.Building}/expenses", new { date = "2026-02-01", supplierId = supplier, account = "6267", description = "Material", amount, paidFromReserve = reserve });
         var expense = (await s.Staff.Get($"/buildings/{s.Building}/expenses")).EnumerateArray().Single(x => x.Number("amount") == 80);
         await s.Staff.Post($"/expenses/{expense.Id()}/reverse");
         await s.Staff.Refused($"/expenses/{expense.Id()}/reverse", new { });

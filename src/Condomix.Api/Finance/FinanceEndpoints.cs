@@ -15,7 +15,6 @@ public static class FinanceEndpoints
     public record ExtraInput(string Description, decimal Amount, DateOnly DueDate);
     public record PaymentInput(Guid UnitId, DateOnly Date, decimal Amount, PaymentMethod Method, Guid? PersonId = null, string? Note = null);
     public record ReverseInput(string Reason);
-    public record ExpenseInput(DateOnly Date, string Supplier, string Category, string Description, decimal Amount, bool PaidFromReserve);
     public record StatementInput(string Csv);
     public record MatchInput(Guid UnitId, Guid? PersonId = null);
 
@@ -45,17 +44,6 @@ public static class FinanceEndpoints
         building.MapGet("/map/{year:int}", (Guid id, int year, AccountViews views) => views.Map(id, year));
         building.MapGet("/debts", (Guid id, AccountViews views) => views.Debts(id));
         building.MapGet("/accounts/{year:int}", (Guid id, int year, AccountViews views) => views.Year(id, year));
-
-        building.MapGet("/expenses", async (Guid id, AppDb db) => await db.Expenses.Where(x => x.BuildingId == id).OrderByDescending(x => x.Date).ThenByDescending(x => x.Id)
-            .Select(x => new { x.Id, x.Date, x.Supplier, x.Category, x.Description, x.Amount, x.PaidFromReserve, isReversal = x.ReversesExpenseId != null, cancelled = db.Expenses.Any(r => r.ReversesExpenseId == x.Id) }).ToListAsync());
-        building.MapPost("/expenses", async (Guid id, ExpenseInput body, AppDb db) =>
-        {
-            Ledger.CheckAmount(body.Amount);
-            if (string.IsNullOrWhiteSpace(body.Description)) return Problem("Descreva a despesa.");
-            db.Add(new Expense { BuildingId = id, Date = body.Date, Supplier = body.Supplier.Trim(), Category = body.Category.Trim(), Description = body.Description.Trim(), Amount = body.Amount, PaidFromReserve = body.PaidFromReserve });
-            await db.SaveChangesAsync();
-            return Results.NoContent();
-        });
 
         building.MapGet("/bank", (Guid id, AppDb db, Ledger ledger) => BankLines(id, db, ledger));
         building.MapPost("/bank", async (Guid id, StatementInput body, AppDb db) =>
@@ -112,18 +100,7 @@ public static class FinanceEndpoints
             await ledger.ReversePayment(payment, body.Reason);
             return Results.NoContent();
         });
-        staff.MapPost("/expenses/{id:guid}/reverse", async (Guid id, AppDb db, LisbonClock clock) =>
-        {
-            if (await db.Expenses.SingleOrDefaultAsync(x => x.Id == id) is not { } expense) return Results.NotFound();
-            if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == id)) return Problem("Esta despesa já foi anulada.");
-            db.Add(new Expense
-            {
-                BuildingId = expense.BuildingId, Date = clock.Today, Supplier = expense.Supplier, Category = expense.Category, Amount = -expense.Amount,
-                Description = $"Anulação: {expense.Description}", PaidFromReserve = expense.PaidFromReserve, ReversesExpenseId = id,
-            });
-            await db.SaveChangesAsync();
-            return Results.NoContent();
-        });
+        AccountingEndpoints.Map(building, staff);
 
         // The owner page. Everything is limited to the person linked to the account.
         var mine = app.MapGroup("/my").RequireAuthorization(Access.Owner);

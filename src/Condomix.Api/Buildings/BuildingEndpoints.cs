@@ -21,7 +21,7 @@ public static class BuildingEndpoints
         buildings.MapGet("/", async (AppDb db) => await db.Buildings.OrderBy(b => b.Name).Select(b => new
         {
             b.Id, b.Name, b.Address, b.City, b.Archived,
-            hasRecords = db.Budgets.Any(x => x.BuildingId == b.Id) || db.Expenses.Any(x => x.BuildingId == b.Id) || db.BankTransactions.Any(x => x.BuildingId == b.Id)
+            hasRecords = db.Budgets.Any(x => x.BuildingId == b.Id) || db.Expenses.Any(x => x.BuildingId == b.Id) || db.BankTransactions.Any(x => x.BuildingId == b.Id) || db.ManualEntries.Any(x => x.BuildingId == b.Id)
                 || db.Units.Any(u => u.BuildingId == b.Id && (db.Charges.Any(c => c.UnitId == u.Id) || db.Payments.Any(p => p.UnitId == u.Id))),
             units = db.Units.Count(u => u.BuildingId == b.Id),
             permilage = db.Units.Where(u => u.BuildingId == b.Id).Sum(u => u.Permilage),
@@ -52,7 +52,7 @@ public static class BuildingEndpoints
             if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } building) return Results.NotFound();
             var units = await db.Units.Where(u => u.BuildingId == id).ToListAsync();
             var ids = units.Select(u => u.Id).ToList();
-            var used = await db.Budgets.AnyAsync(x => x.BuildingId == id) || await db.Expenses.AnyAsync(x => x.BuildingId == id) || await db.BankTransactions.AnyAsync(x => x.BuildingId == id)
+            var used = await db.Budgets.AnyAsync(x => x.BuildingId == id) || await db.Expenses.AnyAsync(x => x.BuildingId == id) || await db.BankTransactions.AnyAsync(x => x.BuildingId == id) || await db.ManualEntries.AnyAsync(x => x.BuildingId == id)
                 || await db.Charges.AnyAsync(c => ids.Contains(c.UnitId)) || await db.Payments.AnyAsync(p => ids.Contains(p.UnitId));
             if (used) building.Archived = true;
             else

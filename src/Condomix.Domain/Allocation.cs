@@ -25,5 +25,11 @@ public static class DebtRules
     /// <summary>Days after the first default for the administrator to start legal action (DL 268/94, art. 6).</summary>
     public const int LegalActionDays = 90;
 
+    /// <summary>The social support index (IAS) of each year. A new one is published every winter: add it here.</summary>
+    private static readonly SortedList<int, decimal> SocialIndex = new() { [2024] = 509.26m, [2025] = 522.50m, [2026] = 537.13m };
+
+    /// <summary>Below this amount the law does not oblige the administrator to go to court. Uses the last known year when needed.</summary>
+    public static decimal LegalActionMinimum(int year) => SocialIndex.LastOrDefault(i => i.Key <= year, SocialIndex.First()).Value;
+
     public static DateOnly LegalActionDeadline(DateOnly firstDefault) => firstDefault.AddDays(LegalActionDays);
 }
