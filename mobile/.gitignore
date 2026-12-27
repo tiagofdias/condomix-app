@@ -9,4 +9,5 @@ expo-env.d.ts
 *.jks
 *.keystore
 *.apk
+*.idsig
 e2e/result/

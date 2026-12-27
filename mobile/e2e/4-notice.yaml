@@ -1,7 +1,6 @@
 # After an announcement was published and the phone looked for news.
 appId: pt.condomix.app
 ---
-- openNotifications: 
 - extendedWaitUntil: { visible: Lift stopped, timeout: 60000 }
 - takeScreenshot: 25-notice
 - tapOn: Lift stopped

@@ -14,6 +14,7 @@ psql "$DATABASE" -c "INSERT INTO \"Announcements\" SELECT (json_populate_record(
 adb shell am kill pt.condomix.app
 adb shell dumpsys jobscheduler pt.condomix.app | grep -oP 'JOB #u0a\d+/\K\d+' | sort -u | while read -r job; do adb shell cmd jobscheduler run -f pt.condomix.app "$job" < /dev/null; done
 sleep 20
+adb shell cmd statusbar expand-notifications
 flow 4-notice
 adb shell locksettings set-pin 1111
 flow 5-lock

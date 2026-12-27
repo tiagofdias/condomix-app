@@ -34,14 +34,21 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: "*/package-lock.json" }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
-      - uses: actions/cache@v4
-        with: { path: "~/.gradle/caches\n~/.gradle/wrapper", key: "gradle-${{ hashFiles('mobile/package-lock.json') }}" }
+      # The app takes 10 minutes to build, so a change of only the test uses the last one.
+      - id: built
+        uses: actions/cache/restore@v4
+        with: { path: mobile/test.apk, key: "apk-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js', 'web/src/*.ts') }}" }
       - name: Build the app
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile
         run: |
           npm ci
           CI=1 npx expo prebuild --platform android --clean --no-install
-          cd android && ./gradlew :app:assembleRelease
+          (cd android && ./gradlew :app:assembleRelease)
+          mv android/app/build/outputs/apk/release/app-release.apk test.apk
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: mobile/test.apk, key: "${{ steps.built.outputs.cache-primary-key }}" }
       - name: Start the server with its pages
         run: |
           (cd web && npm ci && npm run build)
@@ -62,7 +69,13 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          script: adb install mobile/android/app/build/outputs/apk/release/app-release.apk && mobile/e2e/run.sh
+          script: adb install mobile/test.apk && mobile/e2e/run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-test, path: "mobile/e2e/result\nserver.log" }
+      - name: Show the pictures
+        if: always()
+        working-directory: mobile/e2e/result
+        run: |
+          grep -E "ReactNativeJS|AndroidRuntime|FATAL|PrintManager|PrintSpooler" logcat.txt | tail -60
+          for f in $(find . -name '*.png' | sort); do convert "$f" -resize 400x -quality 45 s.jpg; echo "PICTURE $f $(base64 -w0 s.jpg)"; done
