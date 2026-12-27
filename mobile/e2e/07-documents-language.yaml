@@ -3,6 +3,7 @@ appId: pt.condomix.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
 - tapOn: Documents
 - extendedWaitUntil: { visible: Collection of overdue fees, timeout: 30000 }
 - takeScreenshot: 12-documents
@@ -12,6 +13,7 @@ appId: pt.condomix.app
 - takeScreenshot: 12-file
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
 - tapOn: Account
 - takeScreenshot: 13-account
 - scrollUntilVisible: { element: Mudar para português }

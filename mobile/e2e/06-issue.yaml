@@ -3,6 +3,7 @@ appId: pt.condomix.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
+- waitForAnimationToEnd
 - tapOn: Issues
 - tapOn: Report an issue
 - tapOn: What is the problem
