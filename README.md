@@ -5,6 +5,8 @@ Condominium management for small administration companies and their owners. The 
 - **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, suppliers and invoices, debts with the legal deadline, and yearly accounts.
 - **Selling a unit**: the declaration of charges and debts that the law gives 10 days to issue. Owners can ask for it in their account.
 - **Fire insurance**: policies for the building, the common parts or one unit, with what is missing and what is about to end.
+- **Works**: quotes side by side, and the three that the law asks for before big works.
+- **Documents**: the building's archive, with a choice of what owners can see. Up to 10 MB a file.
 - **Accounting**: journal, account statements, trial balance, closing a year, and the annual report for the assembly.
 - **Meetings**: notice with proxy form and legal deadlines, attendance, votes by permilage with the majority each point needs, minutes ready to sign, and answers from absent owners.
 - **Owners**: what they owe, how to pay, their receipts and the building's accounts.

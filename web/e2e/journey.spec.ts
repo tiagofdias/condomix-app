@@ -177,6 +177,31 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await phone.getByRole('button', { name: 'Entrar com chave de acesso' }).click()
   await expect(phone.getByRole('heading', { name: 'As minhas frações' })).toBeVisible()
 
+  // Only the shared document reaches the owner.
+  await page.goto('/condominios')
+  await page.getByRole('link', { name: 'Edifício Teste' }).click()
+  await page.getByRole('link', { name: 'Documentos' }).click()
+  await page.getByRole('button', { name: 'Adicionar documento' }).click()
+  await dialog.getByLabel('Ficheiro').setInputFiles({ name: 'regulamento.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') })
+  await dialog.getByLabel('Título').fill('Regulamento de teste')
+  await dialog.getByLabel('Mostrar aos condóminos').check()
+  await dialog.getByRole('button', { name: 'Adicionar documento' }).click()
+  await expect(page.getByRole('cell', { name: 'Podem ver' })).toBeVisible()
+  await phone.getByRole('link', { name: 'Documentos' }).click()
+  const download = phone.waitForEvent('download')
+  await phone.getByRole('link', { name: 'Regulamento de teste' }).click()
+  expect((await download).suggestedFilename()).toBe('regulamento.pdf')
+
+  await page.getByRole('link', { name: 'Obras' }).click()
+  await page.getByRole('button', { name: 'Nova obra' }).click()
+  await dialog.getByLabel('Que obra é').fill('Pintura')
+  await dialog.getByRole('button', { name: 'Guardar obra' }).click()
+  await page.getByRole('button', { name: 'Adicionar orçamento' }).click()
+  await dialog.getByLabel('Fornecedor').selectOption({ label: 'Limpezas Teste' })
+  await dialog.getByLabel('Valor com IVA').fill('1.250,50')
+  await dialog.getByRole('button', { name: 'Guardar orçamento' }).click()
+  await expect(page.getByText('Faltam 2 orçamentos de outras empresas.')).toBeVisible()
+
   // The staff see the owner's request and answer it.
   await page.goto('/condominios')
   await page.getByRole('link', { name: 'Edifício Teste' }).click()

@@ -42,10 +42,10 @@ export function Area({ label, ...area }: { label: string } & TextareaHTMLAttribu
   return <div className="field wide"><label htmlFor={id}>{label}</label><textarea id={id} rows={3} {...area} /></div>
 }
 
-export type Values = { text: (name: string) => string; checked: (name: string) => boolean }
+export type Values = { text: (name: string) => string; checked: (name: string) => boolean; file: (name: string) => File | null }
 
 export function Form<R>({ submit, save, done, children }: { submit: string; save: (values: Values) => Promise<R>; done?: (result: R) => void; children: ReactNode }) {
-  const mutation = useSave(async (data: FormData) => save({ text: name => String(data.get(name) ?? '').trim(), checked: name => data.has(name) }), done)
+  const mutation = useSave(async (data: FormData) => save({ text: name => String(data.get(name) ?? '').trim(), checked: name => data.has(name), file: name => { const file = data.get(name); return file instanceof File && file.size > 0 ? file : null } }), done)
   return <form onSubmit={e => { e.preventDefault(); mutation.mutate(new FormData(e.currentTarget)) }}>
     {children}
     {mutation.error && <p className="notice bad" role="alert">{mutation.error.message}</p>}

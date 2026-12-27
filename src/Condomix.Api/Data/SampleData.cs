@@ -62,6 +62,16 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
         await db.SaveChangesAsync();
         await ledger.AddExpense(new Expense { BuildingId = tiles.Id, SupplierId = suppliers[3].Id, Date = new DateOnly(year, 1, 2), DueDate = new DateOnly(year, 1, 31), Account = "6263", Description = "Seguro do edifício", Amount = 980m }, MoneyAccount.Bank);
 
+        Supplier[] painters = [new() { Name = "Pinturas Exemplo" }, new() { Name = "Fachadas Exemplo" }];
+        db.AddRange(painters);
+        var facade = new Work { BuildingId = tiles.Id, Title = "Pintura da fachada", Kind = WorkKind.Extraordinary };
+        var regulation = new Document { BuildingId = tiles.Id, Title = "Regulamento do condomínio", Category = DocumentCategory.Regulation, Date = new DateOnly(year - 3, 1, 1), SharedWithOwners = true, FileName = "regulamento.txt" };
+        var text = "Documento de exemplo."u8.ToArray();
+        regulation.Size = text.Length;
+        db.AddRange(facade, regulation, new DocumentFile { DocumentId = regulation.Id, Content = text },
+            new Quote { WorkId = facade.Id, SupplierId = painters[0].Id, Date = clock.Today.AddDays(-12), Amount = 18_450m, Note = "Inclui andaimes" },
+            new Quote { WorkId = facade.Id, SupplierId = painters[1].Id, Date = clock.Today.AddDays(-9), Amount = 16_900m });
+
         // One owner is selling, and the policy is about to end.
         var selling = await db.Units.Where(u => u.BuildingId == tiles.Id).OrderBy(u => u.Label).FirstAsync();
         var seller = await db.Ownerships.SingleAsync(o => o.UnitId == selling.Id && o.To == null);

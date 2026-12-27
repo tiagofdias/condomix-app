@@ -274,6 +274,51 @@ public class InsurancePolicy : CompanyRecord
     public DateOnly Until { get; set; }
 }
 
+public enum DocumentCategory { Building, Regulation, Contract, Notification, Quote, Invoice, Other }
+
+/// <summary>A document of the building. The administrator has to keep all of them (Civil Code, art. 1436).</summary>
+public class Document : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public string Title { get; set; } = "";
+    public DocumentCategory Category { get; set; }
+    public DateOnly Date { get; set; }
+    public bool SharedWithOwners { get; set; }
+    public string FileName { get; set; } = "";
+    public int Size { get; set; }
+}
+
+/// <summary>The content, apart from the document so that lists stay fast and the change log stays small.</summary>
+public class DocumentFile : CompanyRecord
+{
+    public Guid DocumentId { get; set; }
+    public byte[] Content { get; set; } = [];
+}
+
+public enum WorkKind { Ordinary, Extraordinary, Innovation }
+
+/// <summary>Work on the building, with the quotes to compare before the owners decide.</summary>
+public class Work : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public string Title { get; set; } = "";
+    public WorkKind Kind { get; set; }
+    /// <summary>The regulation or the owners decided that fewer than three quotes are enough.</summary>
+    public bool FewerQuotesAllowed { get; set; }
+}
+
+public class Quote : CompanyRecord
+{
+    public Guid WorkId { get; set; }
+    public Guid SupplierId { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>With VAT.</summary>
+    public decimal Amount { get; set; }
+    public string? Note { get; set; }
+    public Guid? DocumentId { get; set; }
+    public bool Chosen { get; set; }
+}
+
 public class BankTransaction : CompanyRecord
 {
     public Guid BuildingId { get; set; }

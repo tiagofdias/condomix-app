@@ -9,6 +9,7 @@ import { StatementPage } from './pages/compliance'
 import { ReportPage, SuppliersPage } from './pages/accounting'
 import { AssemblyPage, MinutesPage, MyAssemblies, NoticePage } from './pages/assemblies'
 import { BuildingPage, BuildingsPage } from './pages/buildings'
+import { MyDocuments } from './pages/documents'
 import { MyAccounts, ReceiptPage, UnitPage } from './pages/ledger'
 import { PeoplePage } from './pages/people'
 import { InvitePage, RegisterPage, SignInPage } from './pages/signin'
@@ -26,7 +27,7 @@ function Shell({ me }: { me: Me }) {
     <header className="top">
       <NavLink to="/" aria-label="Condomix, início"><Brand /></NavLink>
       <nav aria-label="Principal">
-        {me.role === 'Owner' ? <><NavLink to="/minha-conta">As minhas frações</NavLink><NavLink to="/assembleias">Assembleias</NavLink></> : <><NavLink to="/condominios">Condomínios</NavLink><NavLink to="/pessoas">Pessoas</NavLink><NavLink to="/fornecedores">Fornecedores</NavLink></>}
+        {me.role === 'Owner' ? <><NavLink to="/minha-conta">As minhas frações</NavLink><NavLink to="/assembleias">Assembleias</NavLink><NavLink to="/documentos">Documentos</NavLink></> : <><NavLink to="/condominios">Condomínios</NavLink><NavLink to="/pessoas">Pessoas</NavLink><NavLink to="/fornecedores">Fornecedores</NavLink></>}
         {me.role === 'Admin' && <NavLink to="/equipa">Equipa</NavLink>}
         <NavLink to="/conta">Conta</NavLink>
       </nav>
@@ -46,6 +47,7 @@ function Pages() {
   return <Loaded query={me}>{me => <Routes><Route element={<Shell me={me} />}>
     {me.role === 'Owner' ? <><Route path="/minha-conta" element={<MyAccounts />} /><Route path="/recibo/:unitId/:paymentId" element={<ReceiptPage source="/my/accounts" />} />
       <Route path="/declaracao/:id" element={<StatementPage source="/my/statements" />} />
+      <Route path="/documentos" element={<MyDocuments />} />
       <Route path="/assembleias" element={<MyAssemblies />} /><Route path="/assembleias/:id/convocatoria" element={<NoticePage source="/my/assemblies" />} /><Route path="/assembleias/:id/ata" element={<MinutesPage source="/my/assemblies" />} /></> : <>
       <Route path="/condominios" element={<BuildingsPage />} />
       <Route path="/condominios/:id/:tab?" element={<BuildingPage />} />
