@@ -36,6 +36,11 @@ export type Statement = { id: string; requestedOn: string; issuedOn: string; con
   monthlyQuota: number; monthlyReserve: number; dueDay: number; upcoming: StatementLine[]; debts: StatementLine[] } }
 export type Coverage = 'WholeBuilding' | 'CommonParts' | 'Unit'
 export type Insurance = { policies: { id: string; coverage: Coverage; unit: string | null; insurer: string; number: string; insuredAmount: number; until: string; daysLeft: number }[]; commonPartsCovered: boolean; uncoveredUnits: string[] }
+export const documentCategories = { Building: 'Documentos do prédio', Regulation: 'Regulamento', Contract: 'Contrato', Notification: 'Notificação ou processo', Quote: 'Orçamento', Invoice: 'Fatura', Other: 'Outro' }
+export type Doc = { id: string; building: string; title: string; category: keyof typeof documentCategories; date: string; sharedWithOwners: boolean; fileName: string; size: number }
+export type WorkKind = 'Ordinary' | 'Extraordinary' | 'Innovation'
+export type Quote = { id: string; supplier: string; date: string; amount: number; note: string | null; documentId: string | null; chosen: boolean }
+export type Work = { id: string; title: string; kind: WorkKind; fewerQuotesAllowed: boolean; quotes: Quote[]; missingQuotes: number }
 export type Majority = 'None' | 'Simple' | 'TwoThirds' | 'Innovation' | 'NoOpposition' | 'Unanimous'
 export type Choice = 'For' | 'Against' | 'Abstain'
 export type Presence = 'Absent' | 'Present' | 'Represented'
@@ -62,8 +67,10 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   let response: Response
+  // The browser itself describes a form that carries a file.
+  const plain = body === undefined || body instanceof FormData
   try {
-    response = await fetch(`/api${path}`, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+    response = await fetch(`/api${path}`, { method, headers: plain ? {} : { 'Content-Type': 'application/json' }, body: plain ? body as FormData | undefined : JSON.stringify(body) })
   } catch {
     throw new ApiError(0, 'Sem ligação ao servidor. Verifique a internet e tente novamente.')
   }

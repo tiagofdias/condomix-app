@@ -22,6 +22,8 @@ public static class PaymentAllocator
 
 public static class DebtRules
 {
+    /// <summary>Quotes needed before extraordinary works or innovations are decided (Civil Code, art. 1436).</summary>
+    public const int QuotesNeeded = 3;
     /// <summary>Days to issue the declaration an owner needs to sell (Civil Code, art. 1424-A).</summary>
     public const int StatementDays = 10;
 

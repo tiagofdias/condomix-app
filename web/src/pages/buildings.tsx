@@ -5,6 +5,7 @@ import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } f
 import { BooksTab, ExpensesTab } from './accounting'
 import { AssembliesTab } from './assemblies'
 import { InsuranceTab, PendingStatements, StatementsSection } from './compliance'
+import { DocumentsTab, WorksTab } from './documents'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
 import { PersonForm } from './people'
@@ -57,12 +58,12 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros' }
+const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros', obras: 'Obras', documentos: 'Documentos' }
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab, obras: WorksTab, documentos: DocumentsTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>

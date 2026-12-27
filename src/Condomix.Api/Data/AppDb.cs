@@ -33,6 +33,10 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<Vote> Votes => Set<Vote>();
     public DbSet<DebtStatement> DebtStatements => Set<DebtStatement>();
     public DbSet<InsurancePolicy> InsurancePolicies => Set<InsurancePolicy>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<DocumentFile> DocumentFiles => Set<DocumentFile>();
+    public DbSet<Work> Works => Set<Work>();
+    public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -93,6 +97,12 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<DebtStatement, Person>(builder, s => new { s.CompanyId, s.PersonId });
         Link<InsurancePolicy, Building>(builder, p => new { p.CompanyId, p.BuildingId });
         Link<InsurancePolicy, Unit>(builder, p => new { p.CompanyId, p.UnitId });
+        Link<Document, Building>(builder, d => new { d.CompanyId, d.BuildingId });
+        Link<DocumentFile, Document>(builder, f => new { f.CompanyId, f.DocumentId });
+        Link<Work, Building>(builder, w => new { w.CompanyId, w.BuildingId });
+        Link<Quote, Work>(builder, q => new { q.CompanyId, q.WorkId });
+        Link<Quote, Supplier>(builder, q => new { q.CompanyId, q.SupplierId });
+        Link<Quote, Document>(builder, q => new { q.CompanyId, q.DocumentId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 
@@ -120,6 +130,10 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<DebtStatement>().Property(s => s.Content).HasColumnType("jsonb");
         // One open request per unit, so asking twice does not start two deadlines.
         builder.Entity<DebtStatement>().HasIndex(s => s.UnitId).IsUnique().HasFilter("\"IssuedOn\" IS NULL");
+        builder.Entity<DocumentFile>().HasIndex(f => f.DocumentId).IsUnique();
+        // The law asks for quotes from different companies.
+        builder.Entity<Quote>().HasIndex(q => new { q.WorkId, q.SupplierId }).IsUnique();
+        builder.Entity<Quote>().HasIndex(q => q.WorkId).IsUnique().HasFilter("\"Chosen\"").HasDatabaseName("IX_Quotes_Chosen");
         builder.Entity<BankTransaction>().HasIndex(t => new { t.BuildingId, t.Date, t.Description, t.Amount, t.Occurrence }).IsUnique();
         builder.Entity<AuditEntry>().Property(a => a.Changes).HasColumnType("jsonb");
         builder.Entity<AuditEntry>().HasIndex(a => new { a.CompanyId, a.At });
@@ -163,7 +177,7 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
             else if (entry.Entity is IAppendOnly)
                 throw new InvalidOperationException($"{entry.Metadata.ClrType.Name} records cannot be changed.");
 
-            var changes = entry.Properties.Where(p => entry.State != EntityState.Modified || p.IsModified)
+            var changes = entry.Properties.Where(p => (entry.State != EntityState.Modified || p.IsModified) && p.Metadata.ClrType != typeof(byte[]))
                 .ToDictionary(p => p.Metadata.Name, p => entry.State == EntityState.Modified
                     ? new { before = p.OriginalValue, after = p.CurrentValue }
                     : p.CurrentValue);

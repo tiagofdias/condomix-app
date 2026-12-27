@@ -8,7 +8,7 @@ const optional = (text: string) => text === '' ? 0 : parseNumber(text)
 
 /* Suppliers and invoices */
 
-function SupplierForm({ supplier, done }: { supplier?: Supplier; done: (saved: { id: string }) => void }) {
+export function SupplierForm({ supplier, done }: { supplier?: Supplier; done: (saved: { id: string }) => void }) {
   return <Form submit={supplier ? 'Guardar alterações' : 'Adicionar fornecedor'} save={v => api<{ id: string }>(supplier ? `/suppliers/${supplier.id}` : '/suppliers',
     { name: v.text('name'), nif: v.text('nif'), iban: v.text('iban'), email: v.text('email'), phone: v.text('phone') }, supplier ? 'PUT' : 'POST')} done={done}>
     <Field label="Nome" name="name" defaultValue={supplier?.name} required />
