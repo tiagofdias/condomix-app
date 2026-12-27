@@ -27,6 +27,10 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<ManualEntry> ManualEntries => Set<ManualEntry>();
     public DbSet<ManualLine> ManualLines => Set<ManualLine>();
     public DbSet<ClosedYear> ClosedYears => Set<ClosedYear>();
+    public DbSet<Assembly> Assemblies => Set<Assembly>();
+    public DbSet<AgendaItem> AgendaItems => Set<AgendaItem>();
+    public DbSet<Attendance> Attendances => Set<Attendance>();
+    public DbSet<Vote> Votes => Set<Vote>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -76,6 +80,13 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<ManualEntry, ManualEntry>(builder, m => new { m.CompanyId, m.ReversesManualEntryId });
         Link<ManualLine, ManualEntry>(builder, l => new { l.CompanyId, l.ManualEntryId });
         Link<ClosedYear, Building>(builder, c => new { c.CompanyId, c.BuildingId });
+        Link<Assembly, Building>(builder, a => new { a.CompanyId, a.BuildingId });
+        Link<AgendaItem, Assembly>(builder, i => new { i.CompanyId, i.AssemblyId });
+        Link<Attendance, Assembly>(builder, a => new { a.CompanyId, a.AssemblyId });
+        Link<Attendance, Unit>(builder, a => new { a.CompanyId, a.UnitId });
+        Link<Attendance, Person>(builder, a => new { a.CompanyId, a.PersonId });
+        Link<Vote, AgendaItem>(builder, v => new { v.CompanyId, v.AgendaItemId });
+        Link<Vote, Unit>(builder, v => new { v.CompanyId, v.UnitId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 
@@ -97,6 +108,9 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<ExpensePayment>().HasIndex(p => p.ReversesExpensePaymentId).IsUnique();
         builder.Entity<ManualEntry>().HasIndex(m => m.ReversesManualEntryId).IsUnique();
         builder.Entity<ClosedYear>().HasIndex(c => new { c.BuildingId, c.Year }).IsUnique();
+        builder.Entity<Attendance>().Property(a => a.Permilage).HasPrecision(7, 3);
+        builder.Entity<Attendance>().HasIndex(a => new { a.AssemblyId, a.UnitId }).IsUnique();
+        builder.Entity<Vote>().HasIndex(v => new { v.AgendaItemId, v.UnitId }).IsUnique();
         builder.Entity<BankTransaction>().HasIndex(t => new { t.BuildingId, t.Date, t.Description, t.Amount, t.Occurrence }).IsUnique();
         builder.Entity<AuditEntry>().Property(a => a.Changes).HasColumnType("jsonb");
         builder.Entity<AuditEntry>().HasIndex(a => new { a.CompanyId, a.At });

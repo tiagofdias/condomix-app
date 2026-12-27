@@ -15,7 +15,7 @@ public class SecurityTests(App app)
         Assert.Single((await mine.Staff.Get("/buildings")).EnumerateArray());
         Assert.Equal(2, (await mine.Staff.Get("/people")).GetArrayLength());
         Assert.Empty((await mine.Staff.Get($"/units/{theirs.UnitA}/accounts")).EnumerateArray());
-        foreach (var path in new[] { "", "/budgets", "/map/2026", "/debts", "/accounts/2026", "/expenses", "/bank", "/balances/2026", "/journal/2026", "/report/2026" })
+        foreach (var path in new[] { "", "/budgets", "/map/2026", "/debts", "/accounts/2026", "/expenses", "/bank", "/balances/2026", "/journal/2026", "/report/2026", "/assemblies" })
             Assert.Equal(404, (int)(await mine.Staff.GetAsync($"/api/buildings/{theirs.Building}{path}")).StatusCode);
         await mine.Staff.Refused("/payments", new { unitId = theirs.UnitA, date = "2026-03-01", amount = 10, method = "Cash" }, 404);
         await mine.Staff.Refused($"/payments/{payment}/reverse", new { reason = "x" }, 404);

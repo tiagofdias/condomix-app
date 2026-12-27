@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, day, money, months, parseNumber, thisYear, today, unitTypes, type BankLine, type Budget, type Building, type BuildingSummary, type Debt, type Person, type Unit } from '../api'
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } from '../ui'
 import { BooksTab, ExpensesTab } from './accounting'
+import { AssembliesTab } from './assemblies'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
 import { PersonForm } from './people'
@@ -55,12 +56,12 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade' }
+const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias' }
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>

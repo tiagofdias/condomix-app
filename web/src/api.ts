@@ -29,6 +29,23 @@ export type Account = {
 
 export const unitTypes = { Apartment: 'Habitação', Shop: 'Loja', Garage: 'Garagem', Storage: 'Arrecadação', Office: 'Escritório', Other: 'Outra' }
 export const methods = { Transfer: 'Transferência', Cash: 'Numerário', Cheque: 'Cheque', DirectDebit: 'Débito direto' }
+export type Majority = 'None' | 'Simple' | 'TwoThirds' | 'Innovation' | 'NoOpposition' | 'Unanimous'
+export type Choice = 'For' | 'Against' | 'Abstain'
+export type Presence = 'Absent' | 'Present' | 'Represented'
+export type Outcome = 'Information' | 'Approved' | 'Rejected' | 'NoQuorum' | 'WaitingForAbsent'
+export type AssemblySummary = { id: string; date: string; time: string; place: string; noticeSentOn: string | null; closedOn: string | null; building?: string }
+export type AttendanceRow = { unitId: string; unit: string; personId: string; person: string; permilage: number; votes: number; presence: Presence; representative: string | null; informedOn: string | null; answerUntil: string | null }
+export type AgendaItem = { id: string; position: number; title: string; majority: Majority; notes: string; outcome: Outcome | null; inFavour: number; against: number; abstained: number; votes: { unitId: string; choice: Choice }[] }
+export type Assembly = {
+  id: string; buildingId: string; date: string; time: string; place: string; onlineLink: string | null; secondCall: 'WeekLater' | 'HalfHourLater'; noticeSentOn: string | null; heldOnSecondCall: boolean; heldOn: string
+  chair: string | null; closedOn: string | null; building: { name: string; address: string; postalCode: string; city: string; nif: string }; company: string; lastDayToSend: string; lateNotice: boolean; lastDayToInform: string
+  attendance: AttendanceRow[]; items: AgendaItem[]
+}
+export const majorities: Record<Majority, string> = {
+  Simple: 'Maioria simples', TwoThirds: 'Dois terços do valor do prédio', Innovation: 'Dois terços do valor e maioria dos condóminos', NoOpposition: 'Maioria, sem votos contra', Unanimous: 'Unanimidade', None: 'Sem votação',
+}
+export const outcomes: Record<Outcome, string> = { Information: 'Sem votação', Approved: 'Aprovado', Rejected: 'Não aprovado', NoQuorum: 'Sem presenças suficientes para decidir', WaitingForAbsent: 'À espera da resposta dos ausentes' }
+export const choices: Record<Choice, string> = { For: 'A favor', Against: 'Contra', Abstain: 'Abstenção' }
 export const moneyAccounts = { Bank: 'Conta à ordem', Reserve: 'Conta do fundo de reserva', Cash: 'Caixa' }
 export const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
-import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { api } from './api'
 
 export const useApi = <T,>(path: string) => useQuery({ queryKey: [path], queryFn: () => api<T>(path) })
@@ -35,6 +35,11 @@ export function Select({ label, options, ...select }: { label: string; options: 
   const id = useId()
   return <div className="field"><label htmlFor={id}>{label}</label>
     <select id={id} {...select}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></div>
+}
+
+export function Area({ label, ...area }: { label: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId()
+  return <div className="field wide"><label htmlFor={id}>{label}</label><textarea id={id} rows={3} {...area} /></div>
 }
 
 export type Values = { text: (name: string) => string; checked: (name: string) => boolean }

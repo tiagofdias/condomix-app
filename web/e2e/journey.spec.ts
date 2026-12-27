@@ -111,6 +111,34 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await expect(page.getByRole('row', { name: /Limpeza, higiene e conforto/ })).toContainText('30,50 €')
   await expect(page.getByRole('row', { name: /Na conta do fundo/ })).toContainText('4,01 €')
 
+  // A meeting that took place yesterday: notice, who came, votes, and closed minutes.
+  const daysAgo = (n: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date(Date.now() - n * 86_400_000))
+  await page.goto(page.url().replace(/\/relatorio.*/, '/assembleias'))
+  await page.getByRole('button', { name: 'Marcar assembleia' }).click()
+  await dialog.getByLabel('Data').fill(daysAgo(1))
+  await dialog.getByLabel('Local').fill('Átrio do prédio')
+  await dialog.getByRole('button', { name: 'Retirar ponto 3' }).click()
+  await dialog.getByRole('button', { name: 'Retirar ponto 2' }).click()
+  await dialog.getByRole('button', { name: 'Marcar assembleia' }).click()
+  await expect(page.getByRole('heading', { name: /^Assembleia de/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Já enviei' }).click()
+  await dialog.getByLabel('Enviada em').fill(daysAgo(20))
+  await dialog.getByRole('button', { name: 'Registar envio' }).click()
+  await page.getByLabel('Presença de R/C').selectOption('Present')
+  await page.getByLabel('Presença de 1.º').selectOption('Represented')
+  await page.getByLabel('Quem representa 1.º').fill('Bruno Teste')
+  await page.getByRole('button', { name: 'Guardar presenças' }).click()
+  await page.getByRole('button', { name: 'Registar', exact: true }).first().click()
+  await dialog.getByRole('button', { name: 'Todos a favor' }).click()
+  await dialog.getByLabel('O que foi discutido e decidido').fill('As contas foram explicadas.')
+  await dialog.getByRole('button', { name: 'Guardar ponto' }).click()
+  await expect(page.getByText('Aprovado: 999 votos a favor')).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar ata' }).click()
+  await dialog.getByLabel('Quem presidiu à assembleia').fill('Alice Teste')
+  await dialog.getByLabel('A ata foi lida e aprovada').check()
+  await dialog.getByRole('button', { name: 'Fechar ata' }).click()
+  await expect(page.getByText(/^Fechada em/)).toBeVisible()
+
   // The owner accepts the invite, adds a passkey, and signs in with it.
   await page.getByRole('link', { name: 'Pessoas' }).click()
   await page.getByRole('row', { name: 'Bruno' }).getByRole('button', { name: 'Convidar' }).click()
@@ -131,6 +159,11 @@ test('a company sets up a building, collects quotas and invites an owner', async
   await expect(phone.getByRole('heading', { name: 'Recibo n.º 1' })).toBeVisible()
   await expect(phone.getByText('44,06 €')).toBeVisible()
 
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await phone.getByRole('link', { name: 'Assembleias' }).click()
+  await phone.getByRole('link', { name: 'Ata', exact: true }).click()
+  await expect(phone.getByText('As contas foram explicadas.')).toBeVisible()
   expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
   await phone.getByRole('link', { name: 'Conta', exact: true }).click()
