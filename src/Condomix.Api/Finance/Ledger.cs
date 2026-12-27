@@ -25,18 +25,18 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public async Task ApproveBudget(Building building, int year, int fromMonth, decimal annualAmount, decimal reservePercent)
     {
-        if (year < clock.Today.Year - 5 || year > clock.Today.Year + 1) throw new DomainException("O ano do orçamento não é válido.");
-        if (fromMonth is < 1 or > 12) throw new DomainException("O mês de início não é válido.");
-        if (decimal.Round(annualAmount, 2) != annualAmount || decimal.Round(reservePercent, 2) != reservePercent) throw new DomainException("Use no máximo duas casas decimais.");
+        if (year < clock.Today.Year - 5 || year > clock.Today.Year + 1) throw new DomainException("O ano do orçamento não é válido.", "The year of the budget is not valid.");
+        if (fromMonth is < 1 or > 12) throw new DomainException("O mês de início não é válido.", "The starting month is not valid.");
+        if (decimal.Round(annualAmount, 2) != annualAmount || decimal.Round(reservePercent, 2) != reservePercent) throw new DomainException("Use no máximo duas casas decimais.", "Use two decimal places at most.");
         await RequireOpenYear(building.Id, new DateOnly(year, fromMonth, 1));
         await using var transaction = await db.Database.BeginTransactionAsync();
         var units = await LockUnits(building.Id);
         if (await db.Budgets.AnyAsync(b => b.BuildingId == building.Id && b.Year == year && b.FromMonth >= fromMonth))
-            throw new DomainException("Já existe um orçamento aprovado para esse mês ou para um mês posterior.");
+            throw new DomainException("Já existe um orçamento aprovado para esse mês ou para um mês posterior.", "There is already an approved budget for that month or a later one.");
         var start = new DateOnly(year, fromMonth, 1);
         var end = new DateOnly(year + 1, 1, 1);
         if (await db.Charges.AnyAsync(c => c.BudgetId != null && c.Period >= start && c.Period < end && db.Units.Any(u => u.Id == c.UnitId && u.BuildingId == building.Id)))
-            throw new DomainException("Já foram emitidas quotas a partir desse mês. Escolha um mês posterior.");
+            throw new DomainException("Já foram emitidas quotas a partir desse mês. Escolha um mês posterior.", "Fees have already been issued from that month on. Choose a later month.");
 
         var budget = new Budget { BuildingId = building.Id, Year = year, FromMonth = fromMonth, AnnualAmount = annualAmount, ReservePercent = reservePercent };
         db.Add(budget);
@@ -97,14 +97,14 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public async Task AddExtraCharge(Building building, string description, decimal amount, DateOnly dueDate)
     {
-        if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva a quota extra.");
+        if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva a quota extra.", "Describe the extra fee.");
         CheckAmount(amount);
         await RequireOpenYear(building.Id, dueDate);
         await using var transaction = await db.Database.BeginTransactionAsync();
         var units = await LockUnits(building.Id);
-        if (units.Sum(u => u.Permilage) != Quotas.TotalPermilage) throw new DomainException("As permilagens das frações têm de somar 1000.");
+        if (units.Sum(u => u.Permilage) != Quotas.TotalPermilage) throw new DomainException("As permilagens das frações têm de somar 1000.", "The shares of the units must add up to 1000.");
         var owners = await db.Ownerships.Where(o => o.To == null).ToDictionaryAsync(o => o.UnitId, o => o.PersonId);
-        if (units.FirstOrDefault(u => !owners.ContainsKey(u.Id)) is { } missing) throw new DomainException($"A fração {missing.Label} não tem proprietário.");
+        if (units.FirstOrDefault(u => !owners.ContainsKey(u.Id)) is { } missing) throw new DomainException($"A fração {missing.Label} não tem proprietário.", $"Unit {missing.Label} has no owner.");
         var parts = Money.Split(amount, units.Select(u => u.Permilage).ToArray());
         for (var i = 0; i < units.Count; i++)
             if (parts[i] > 0) db.Add(new Charge
@@ -134,7 +134,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
         await RequireOpenYear(buildingId, clock.Today);
         await using var transaction = await db.Database.BeginTransactionAsync();
         await LockUnit(unitId);
-        if ((await Interest(buildingId)).GetValueOrDefault((unitId, personId)) is not (> 0 and var amount)) throw new DomainException("Não há juros por lançar.");
+        if ((await Interest(buildingId)).GetValueOrDefault((unitId, personId)) is not (> 0 and var amount)) throw new DomainException("Não há juros por lançar.", "There is no interest to charge.");
         AddLate(ChargeKind.Interest, unitId, personId, amount, clock.Today, $"Juros de mora até {clock.Today:dd/MM/yyyy}");
         await db.SaveChangesAsync();
         await ApplyCredit(unitId);
@@ -144,12 +144,12 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     public async Task ChargePenalty(Guid buildingId, Guid unitId, Guid personId, decimal amount, DateOnly dueDate, string reason)
     {
         CheckAmount(amount);
-        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique a assembleia ou o artigo do regulamento que aprovou a multa.");
-        if (dueDate < clock.Today) throw new DomainException("A data limite não pode ser no passado.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique a assembleia ou o artigo do regulamento que aprovou a multa.", "Write which meeting or which article of the rules approved the penalty.");
+        if (dueDate < clock.Today) throw new DomainException("A data limite não pode ser no passado.", "The due date cannot be in the past.");
         await RequireOpenYear(buildingId, clock.Today);
         await using var transaction = await db.Database.BeginTransactionAsync();
         await LockUnit(unitId);
-        if (!await db.Ownerships.AnyAsync(o => o.UnitId == unitId && o.PersonId == personId)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.");
+        if (!await db.Ownerships.AnyAsync(o => o.UnitId == unitId && o.PersonId == personId)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.", "This person has never owned the unit.");
         AddLate(ChargeKind.Penalty, unitId, personId, amount, dueDate, $"Multa: {reason.Trim()}");
         await db.SaveChangesAsync();
         await ApplyCredit(unitId);
@@ -162,12 +162,12 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     /// <summary>Cancels interest or a penalty. Money already paid for it goes to the other debts, or stays as credit.</summary>
     public async Task ReverseLateCharge(Charge charge, string reason)
     {
-        if (charge.Kind is not (ChargeKind.Interest or ChargeKind.Penalty) || charge.ReversesChargeId is not null) throw new DomainException("Só pode anular juros e multas.");
-        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique o motivo da anulação.");
+        if (charge.Kind is not (ChargeKind.Interest or ChargeKind.Penalty) || charge.ReversesChargeId is not null) throw new DomainException("Só pode anular juros e multas.", "You can only reverse interest and penalties.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique o motivo da anulação.", "Write the reason for the reversal.");
         await RequireOpenYear(await db.Units.Where(u => u.Id == charge.UnitId).Select(u => u.BuildingId).SingleAsync(), clock.Today);
         await using var transaction = await db.Database.BeginTransactionAsync();
         await LockUnit(charge.UnitId);
-        if (await db.Charges.AnyAsync(c => c.ReversesChargeId == charge.Id)) throw new DomainException("Este valor já foi anulado.");
+        if (await db.Charges.AnyAsync(c => c.ReversesChargeId == charge.Id)) throw new DomainException("Este valor já foi anulado.", "This amount has already been reversed.");
         foreach (var paid in await db.Allocations.Where(a => a.ChargeId == charge.Id).GroupBy(a => a.PaymentId).Select(g => new { g.Key, Amount = g.Sum(a => a.Amount) }).Where(p => p.Amount != 0).ToListAsync())
             db.Add(new Allocation { PaymentId = paid.Key, ChargeId = charge.Id, Amount = -paid.Amount });
         db.Add(new Charge
@@ -184,13 +184,13 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     public async Task<Payment> AddPayment(Guid unitId, Guid? personId, DateOnly date, decimal amount, PaymentMethod method, string? note)
     {
         CheckAmount(amount);
-        if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.");
+        if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.", "The payment date cannot be in the future.");
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         await LockUnit(unitId);
         await RequireOpenYear(await db.Units.Where(u => u.Id == unitId).Select(u => u.BuildingId).SingleAsync(), date);
         var owners = await db.Ownerships.Where(o => o.UnitId == unitId).ToListAsync();
-        var payer = personId ?? owners.SingleOrDefault(o => o.To is null)?.PersonId ?? throw new DomainException("Esta fração não tem proprietário.");
-        if (owners.All(o => o.PersonId != payer)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.");
+        var payer = personId ?? owners.SingleOrDefault(o => o.To is null)?.PersonId ?? throw new DomainException("Esta fração não tem proprietário.", "This unit has no owner.");
+        if (owners.All(o => o.PersonId != payer)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.", "This person has never owned the unit.");
 
         var payment = new Payment { UnitId = unitId, PersonId = payer, Date = date, Amount = amount, Method = method, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), ReceiptNumber = await NextReceipt() };
         db.Add(payment);
@@ -202,11 +202,11 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public async Task ReversePayment(Payment payment, string reason)
     {
-        if (payment.ReversesPaymentId is not null) throw new DomainException("Este registo já é uma anulação.");
-        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique o motivo da anulação.");
+        if (payment.ReversesPaymentId is not null) throw new DomainException("Este registo já é uma anulação.", "This record is already a reversal.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique o motivo da anulação.", "Write the reason for the reversal.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         await LockUnit(payment.UnitId);
-        if (await db.Payments.AnyAsync(p => p.ReversesPaymentId == payment.Id)) throw new DomainException("Este pagamento já foi anulado.");
+        if (await db.Payments.AnyAsync(p => p.ReversesPaymentId == payment.Id)) throw new DomainException("Este pagamento já foi anulado.", "This payment has already been reversed.");
         var reversal = new Payment
         {
             UnitId = payment.UnitId, PersonId = payment.PersonId, Date = clock.Today, Amount = -payment.Amount, Method = payment.Method,
@@ -246,11 +246,11 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     public async Task<Expense> AddExpense(Expense expense, MoneyAccount? paidFrom)
     {
         CheckAmount(expense.Amount);
-        if (string.IsNullOrWhiteSpace(expense.Description)) throw new DomainException("Descreva a despesa.");
-        if (!ChartOfAccounts.IsExpense(expense.Account)) throw new DomainException("Escolha o tipo de despesa.");
-        if (!await db.Suppliers.AnyAsync(s => s.Id == expense.SupplierId)) throw new DomainException("Escolha o fornecedor.");
+        if (string.IsNullOrWhiteSpace(expense.Description)) throw new DomainException("Descreva a despesa.", "Describe the expense.");
+        if (!ChartOfAccounts.IsExpense(expense.Account)) throw new DomainException("Escolha o tipo de despesa.", "Choose the type of expense.");
+        if (!await db.Suppliers.AnyAsync(s => s.Id == expense.SupplierId)) throw new DomainException("Escolha o fornecedor.", "Choose the supplier.");
         if (expense.InvoiceNumber is { } number && await db.Expenses.AnyAsync(x => x.SupplierId == expense.SupplierId && x.InvoiceNumber == number && x.ReversesExpenseId == null && !db.Expenses.Any(r => r.ReversesExpenseId == x.Id)))
-            throw new DomainException($"A fatura {number} deste fornecedor já foi registada.");
+            throw new DomainException($"A fatura {number} deste fornecedor já foi registada.", $"Invoice {number} from this supplier is already recorded.");
         await RequireOpenYear(expense.BuildingId, expense.Date);
         await using var transaction = await db.Database.BeginTransactionAsync();
         db.Add(expense);
@@ -264,13 +264,13 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     public async Task PayExpense(Guid expenseId, DateOnly date, decimal amount, MoneyAccount account)
     {
         CheckAmount(amount);
-        if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.");
+        if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.", "The payment date cannot be in the future.");
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         var expense = await LockExpense(expenseId);
         await RequireOpenYear(expense.BuildingId, date);
         var unpaid = expense.Amount - await db.ExpensePayments.Where(p => p.ExpenseId == expenseId).SumAsync(p => p.Amount);
-        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == expenseId)) throw new DomainException("Esta despesa foi anulada.");
-        if (amount > unpaid) throw new DomainException($"Só faltam pagar {unpaid.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("pt-PT"))} € desta despesa.");
+        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == expenseId)) throw new DomainException("Esta despesa foi anulada.", "This expense was reversed.");
+        if (amount > unpaid) throw new DomainException($"Só faltam pagar {unpaid.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("pt-PT"))} € desta despesa.", $"Only €{unpaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} of this expense is left to pay.");
         db.Add(new ExpensePayment { ExpenseId = expenseId, Date = date, Amount = amount, Account = account });
         await db.SaveChangesAsync();
         if (transaction is not null) await transaction.CommitAsync();
@@ -281,7 +281,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
         var expense = await LockExpense(id);
-        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == id)) throw new DomainException("Esta despesa já foi anulada.");
+        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == id)) throw new DomainException("Esta despesa já foi anulada.", "This expense has already been reversed.");
         foreach (var paid in await db.ExpensePayments.Where(p => p.ExpenseId == id).ToListAsync())
             db.Add(new ExpensePayment { ExpenseId = id, Date = clock.Today, Amount = -paid.Amount, Account = paid.Account, ReversesExpensePaymentId = paid.Id });
         db.Add(new Expense
@@ -295,8 +295,8 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public async Task AddManualEntry(Guid buildingId, DateOnly date, string description, IReadOnlyList<JournalLine> lines, Guid? reverses = null)
     {
-        if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva o lançamento.");
-        if (date > clock.Today) throw new DomainException("A data não pode ser no futuro.");
+        if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva o lançamento.", "Describe the entry.");
+        if (date > clock.Today) throw new DomainException("A data não pode ser no futuro.", "The date cannot be in the future.");
         Books.CheckManual(lines);
         await RequireOpenYear(buildingId, date);
         var entry = new ManualEntry { BuildingId = buildingId, Date = date, Description = description.Trim(), ReversesManualEntryId = reverses };
@@ -307,15 +307,15 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public async Task ReverseManualEntry(ManualEntry entry)
     {
-        if (entry.ReversesManualEntryId is not null || await db.ManualEntries.AnyAsync(m => m.ReversesManualEntryId == entry.Id)) throw new DomainException("Este lançamento já foi anulado.");
+        if (entry.ReversesManualEntryId is not null || await db.ManualEntries.AnyAsync(m => m.ReversesManualEntryId == entry.Id)) throw new DomainException("Este lançamento já foi anulado.", "This entry has already been reversed.");
         var lines = await db.ManualLines.Where(l => l.ManualEntryId == entry.Id).ToListAsync();
         await AddManualEntry(entry.BuildingId, clock.Today, $"Anulação: {entry.Description}", lines.Select(l => new JournalLine(l.Account, l.Credit, l.Debit)).ToList(), entry.Id);
     }
 
     public async Task CloseYear(Guid buildingId, int year)
     {
-        if (year >= clock.Today.Year) throw new DomainException("Só pode fechar um ano que já terminou.");
-        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year == year)) throw new DomainException("Este ano já está fechado.");
+        if (year >= clock.Today.Year) throw new DomainException("Só pode fechar um ano que já terminou.", "You can only close a year that is over.");
+        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year == year)) throw new DomainException("Este ano já está fechado.", "This year is already closed.");
         db.Add(new ClosedYear { BuildingId = buildingId, Year = year });
         await db.SaveChangesAsync();
     }
@@ -323,7 +323,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     private async Task RequireOpenYear(Guid buildingId, DateOnly date)
     {
         // Closing a year freezes the ones before it too, because their balances carry over.
-        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year >= date.Year)) throw new DomainException($"As contas de {date.Year} estão fechadas. Use uma data posterior.");
+        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year >= date.Year)) throw new DomainException($"As contas de {date.Year} estão fechadas. Use uma data posterior.", $"The accounts for {date.Year} are closed. Use a later date.");
     }
 
     private async Task<Expense> LockExpense(Guid id)
@@ -334,9 +334,9 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 
     public static void CheckAmount(decimal amount)
     {
-        if (amount <= 0) throw new DomainException("O valor tem de ser superior a zero.");
-        if (decimal.Round(amount, 2) != amount) throw new DomainException("O valor só pode ter duas casas decimais.");
-        if (amount >= 1_000_000_000) throw new DomainException("O valor é demasiado alto.");
+        if (amount <= 0) throw new DomainException("O valor tem de ser superior a zero.", "The amount must be greater than zero.");
+        if (decimal.Round(amount, 2) != amount) throw new DomainException("O valor só pode ter duas casas decimais.", "The amount can only have two decimal places.");
+        if (amount >= 1_000_000_000) throw new DomainException("O valor é demasiado alto.", "The amount is too high.");
     }
 
     // Locks make two people working on the same unit wait for each other.

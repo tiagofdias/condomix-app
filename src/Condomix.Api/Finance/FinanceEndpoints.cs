@@ -31,7 +31,7 @@ public static class FinanceEndpoints
             var id = Guid.Parse((string)context.HttpContext.GetRouteValue("id")!);
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDb>();
             if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } found) return Results.NotFound();
-            if (found.Archived && !HttpMethods.IsGet(context.HttpContext.Request.Method)) return Problem("Este condomínio está arquivado. Reponha-o para continuar.");
+            if (found.Archived && !HttpMethods.IsGet(context.HttpContext.Request.Method)) return Problem("Este condomínio está arquivado. Reponha-o para continuar.", "This building is archived. Restore it to continue.");
             return await next(context);
         });
 
@@ -88,8 +88,8 @@ public static class FinanceEndpoints
             await using var transaction = await db.Database.BeginTransactionAsync();
             await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "BankTransactions" WHERE "Id" = {id} FOR UPDATE""");
             if (await db.BankTransactions.SingleOrDefaultAsync(t => t.Id == id) is not { } line) return Results.NotFound();
-            if (line.PaymentId is not null) return Problem("Este movimento já foi associado a um pagamento.");
-            if (!await db.Units.AnyAsync(u => u.Id == body.UnitId && u.BuildingId == line.BuildingId)) return Problem("A fração não pertence a este condomínio.");
+            if (line.PaymentId is not null) return Problem("Este movimento já foi associado a um pagamento.", "This transfer is already matched to a payment.");
+            if (!await db.Units.AnyAsync(u => u.Id == body.UnitId && u.BuildingId == line.BuildingId)) return Problem("A fração não pertence a este condomínio.", "The unit does not belong to this building.");
             var payment = await ledger.AddPayment(body.UnitId, body.PersonId, line.Date, line.Amount, PaymentMethod.Transfer, line.Description);
             (line.PaymentId, line.Ignored) = (payment.Id, false);
             await db.SaveChangesAsync();

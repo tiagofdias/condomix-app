@@ -14,8 +14,8 @@ public class Statements(AppDb db, Ledger ledger, LisbonClock clock)
 {
     public async Task<DebtStatement> Request(Guid unitId, Guid personId, DateOnly on)
     {
-        if (on > clock.Today) throw new DomainException("A data do pedido não pode ser no futuro.");
-        if (await db.DebtStatements.AnyAsync(s => s.UnitId == unitId && s.IssuedOn == null)) throw new DomainException("Já há um pedido por responder para esta fração.");
+        if (on > clock.Today) throw new DomainException("A data do pedido não pode ser no futuro.", "The date of the request cannot be in the future.");
+        if (await db.DebtStatements.AnyAsync(s => s.UnitId == unitId && s.IssuedOn == null)) throw new DomainException("Já há um pedido por responder para esta fração.", "This unit already has a request waiting for an answer.");
         var statement = new DebtStatement { UnitId = unitId, PersonId = personId, RequestedOn = on };
         db.Add(statement);
         await db.SaveChangesAsync();
@@ -24,7 +24,7 @@ public class Statements(AppDb db, Ledger ledger, LisbonClock clock)
 
     public async Task Issue(DebtStatement statement)
     {
-        if (statement.IssuedOn is not null) throw new DomainException("Esta declaração já foi emitida.");
+        if (statement.IssuedOn is not null) throw new DomainException("Esta declaração já foi emitida.", "This statement has already been issued.");
         var today = clock.Today;
         var unit = await db.Units.SingleAsync(u => u.Id == statement.UnitId);
         var building = await db.Buildings.SingleAsync(b => b.Id == unit.BuildingId);

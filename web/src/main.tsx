@@ -2,7 +2,7 @@ import '@fontsource-variable/hanken-grotesk'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { api, ApiError, type Me } from './api'
 import { AccountPage, TeamPage } from './pages/account'
 import { StatementPage } from './pages/compliance'
@@ -16,24 +16,28 @@ import { PeoplePage } from './pages/people'
 import { PrivacyPage } from './pages/privacy'
 import { ForgotPage, InvitePage, NewPasswordPage, RegisterPage, SignInPage } from './pages/signin'
 import './styles.css'
-import { Brand, Loaded, useMe } from './ui'
+import { Brand, LanguageButton, Loaded, useMe } from './ui'
+import { t } from './lang'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500) } } })
 
 function Shell({ me }: { me: Me }) {
   const queries = useQueryClient()
   const { pathname } = useLocation()
-  useEffect(() => { document.getElementById('content')?.focus() }, [pathname.split('/').slice(0, 3).join('/')])
+  const back = useNavigationType() === 'POP'
+  // The tabs of a building are one page. Going to any other page starts at its top, and going back stays where it was.
+  useEffect(() => { document.getElementById('content')?.focus({ preventScroll: true }); if (!back) scrollTo(0, 0) }, [pathname.replace(/^(\/condominios\/[^/]+)\/[^/]+$/, '$1')])
   return <>
-    <a className="skip" href="#content">Saltar para o conteúdo</a>
+    <a className="skip" href="#content">{t`Saltar para o conteúdo`}</a>
     <header className="top">
-      <NavLink to="/" aria-label="Condomix, início"><Brand /></NavLink>
-      <nav aria-label="Principal">
-        {me.role === 'Owner' ? <><NavLink to="/minha-conta">As minhas frações</NavLink><NavLink to="/assembleias">Assembleias</NavLink><NavLink to="/ocorrencias">Ocorrências</NavLink><NavLink to="/documentos">Documentos</NavLink></> : <><NavLink to="/condominios">Condomínios</NavLink><NavLink to="/pessoas">Pessoas</NavLink><NavLink to="/fornecedores">Fornecedores</NavLink></>}
-        {me.role === 'Admin' && <NavLink to="/equipa">Equipa</NavLink>}
-        <NavLink to="/conta">Conta</NavLink>
+      <NavLink to="/" aria-label={t`Condomix, início`}><Brand /></NavLink>
+      <nav aria-label={t`Principal`}>
+        {me.role === 'Owner' ? <><NavLink to="/minha-conta">{t`As minhas frações`}</NavLink><NavLink to="/assembleias">{t`Assembleias`}</NavLink><NavLink to="/ocorrencias">{t`Ocorrências`}</NavLink><NavLink to="/documentos">{t`Documentos`}</NavLink></> : <><NavLink to="/condominios">{t`Condomínios`}</NavLink><NavLink to="/pessoas">{t`Pessoas`}</NavLink><NavLink to="/fornecedores">{t`Fornecedores`}</NavLink></>}
+        {me.role === 'Admin' && <NavLink to="/equipa">{t`Equipa`}</NavLink>}
+        <NavLink to="/conta">{t`Conta`}</NavLink>
       </nav>
-      <button className="plain" onClick={async () => { await api('/account/logout', {}); queries.clear(); location.assign('/entrar') }}>Sair</button>
+      <LanguageButton />
+      <button className="plain" onClick={async () => { await api('/account/logout', {}); queries.clear(); location.assign('/entrar') }}>{t`Sair`}</button>
     </header>
     <main id="content" tabIndex={-1}><Outlet /></main>
   </>

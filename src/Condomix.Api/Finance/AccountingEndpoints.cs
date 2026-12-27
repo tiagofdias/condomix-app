@@ -79,7 +79,7 @@ public static class AccountingEndpoints
         // Reopening undoes something the assembly approved, so staff cannot do it.
         building.MapPost("/years/{year:int}/reopen", async (Guid id, int year, AppDb db) =>
         {
-            if (await db.ClosedYears.AnyAsync(c => c.BuildingId == id && c.Year > year)) return Problem("Reabra primeiro o ano mais recente.");
+            if (await db.ClosedYears.AnyAsync(c => c.BuildingId == id && c.Year > year)) return Problem("Reabra primeiro o ano mais recente.", "Reopen the most recent year first.");
             if (await db.ClosedYears.SingleOrDefaultAsync(c => c.BuildingId == id && c.Year == year) is not { } closed) return Results.NotFound();
             db.Remove(closed);
             await db.SaveChangesAsync();
@@ -89,9 +89,9 @@ public static class AccountingEndpoints
 
     private static async Task<IResult> SaveSupplier(Supplier supplier, SupplierInput body, AppDb db)
     {
-        if (string.IsNullOrWhiteSpace(body.Name)) return Problem("Preencha o nome.");
-        if (Clean(body.Nif) is { } nif && !Identifiers.IsValidNif(nif)) return Problem("O NIF não é válido.");
-        if (Clean(body.Iban) is { } iban && !Identifiers.IsValidIban(iban)) return Problem("O IBAN não é válido.");
+        if (string.IsNullOrWhiteSpace(body.Name)) return Problem("Preencha o nome.", "Fill in the name.");
+        if (Clean(body.Nif) is { } nif && !Identifiers.IsValidNif(nif)) return Problem("O NIF não é válido.", "The tax number (NIF) is not valid.");
+        if (Clean(body.Iban) is { } iban && !Identifiers.IsValidIban(iban)) return Problem("O IBAN não é válido.", "The IBAN is not valid.");
         (supplier.Name, supplier.Nif, supplier.Iban, supplier.Email, supplier.Phone) =
             (body.Name.Trim(), Clean(body.Nif), Clean(body.Iban) is { } text ? Identifiers.NormalizeIban(text) : null, Clean(body.Email), Clean(body.Phone));
         if (db.Entry(supplier).State == EntityState.Detached) db.Add(supplier);

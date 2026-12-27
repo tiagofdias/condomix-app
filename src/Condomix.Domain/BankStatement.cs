@@ -27,7 +27,7 @@ public static class BankStatement
                 return ReadRows(lines, i + 1, separator, date, text, amount);
             }
         }
-        throw new DomainException("Não encontrei as colunas Data, Descrição e Valor no ficheiro.");
+        throw new DomainException("Não encontrei as colunas Data, Descrição e Valor no ficheiro.", "The file does not have the columns Data, Descrição and Valor (date, description and amount).");
     }
 
     private static List<StatementLine> ReadRows(string[] lines, int first, char separator, int date, int text, int amount)
@@ -41,7 +41,7 @@ public static class BankStatement
             if (cells.Count <= Math.Max(date, Math.Max(text, amount)) || cells[date].Trim() == "") continue;
             if (!DateOnly.TryParseExact(cells[date].Trim(), DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
             {
-                if (cells[date].Any(char.IsDigit)) throw new DomainException($"Linha {i + 1}: a data \"{cells[date].Trim()}\" não é válida.");
+                if (cells[date].Any(char.IsDigit)) throw new DomainException($"Linha {i + 1}: a data \"{cells[date].Trim()}\" não é válida.", $"Line {i + 1}: the date \"{cells[date].Trim()}\" is not valid.");
                 continue;
             }
             rows.Add(new StatementLine(day, cells[text].Trim(), ParseAmount(cells[amount], i + 1)));
@@ -59,7 +59,7 @@ public static class BankStatement
         else text = comma > dot ? text.Replace(".", "").Replace(',', '.') : text.Replace(",", "");
         if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
             || decimal.Round(amount, 2) != amount)
-            throw new DomainException($"Linha {line}: o valor \"{value.Trim()}\" não é válido.");
+            throw new DomainException($"Linha {line}: o valor \"{value.Trim()}\" não é válido.", $"Line {line}: the amount \"{value.Trim()}\" is not valid.");
         return amount;
     }
 

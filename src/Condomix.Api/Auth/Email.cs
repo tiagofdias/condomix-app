@@ -55,12 +55,12 @@ public class CompanyMail(Mailer mailer, AppDb db, LisbonClock clock)
     /// <summary>Returns the people it could not reach. Each one gets a separate message, so nobody sees the other addresses.</summary>
     public async Task<List<Recipient>> Send(IReadOnlyCollection<Recipient> to, string subject, string text, Guid? replyTo = null)
     {
-        if (!Enabled) throw new DomainException("O envio de e-mails não está ligado.");
+        if (!Enabled) throw new DomainException("O envio de e-mails não está ligado.", "Email is not turned on.");
         if (to.Count == 0) return [];
         var today = clock.Today;
         var allowed = await db.Companies.Where(c => (c.EmailsOn == today ? c.EmailsSent : 0) + to.Count <= DailyLimit)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.EmailsSent, c => (c.EmailsOn == today ? c.EmailsSent : 0) + to.Count).SetProperty(c => c.EmailsOn, today));
-        if (allowed == 0) throw new DomainException($"Só pode enviar {DailyLimit} e-mails por dia. Tente amanhã.");
+        if (allowed == 0) throw new DomainException($"Só pode enviar {DailyLimit} e-mails por dia. Tente amanhã.", $"You can only send {DailyLimit} emails a day. Try again tomorrow.");
         var sender = await db.Companies.Select(c => c.Name).SingleAsync();
         var answer = await db.Users.Where(u => u.Id == replyTo).Select(u => new Recipient(u.Email!, u.FullName)).SingleOrDefaultAsync();
         var failed = new System.Collections.Concurrent.ConcurrentBag<Recipient>();

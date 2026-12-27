@@ -5,6 +5,7 @@ using Condomix.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using static Condomix.Api.Auth.AuthEndpoints;
+using static Condomix.Domain.Language;
 
 namespace Condomix.Api.Buildings;
 
@@ -105,10 +106,10 @@ public static class BuildingEndpoints
             var current = await db.Ownerships.SingleOrDefaultAsync(o => o.UnitId == id && o.To == null);
             if (current is not null)
             {
-                if (current.PersonId == body.PersonId) return Problem("Esta pessoa já é proprietária da fração.");
-                if (body.From <= current.From) return Problem($"A data tem de ser posterior a {current.From:dd/MM/yyyy}, quando o proprietário atual comprou.");
+                if (current.PersonId == body.PersonId) return Problem("Esta pessoa já é proprietária da fração.", "This person already owns the unit.");
+                if (body.From <= current.From) return Problem($"A data tem de ser posterior a {current.From:dd/MM/yyyy}, quando o proprietário atual comprou.", $"The date must be after {current.From:dd/MM/yyyy}, when the current owner bought it.");
                 if (await db.Charges.AnyAsync(c => c.UnitId == id && c.Period >= body.From && c.PersonId == current.PersonId))
-                    return Problem("Já existem quotas emitidas ao proprietário atual depois dessa data.");
+                    return Problem("Já existem quotas emitidas ao proprietário atual depois dessa data.", "Fees have already been issued to the current owner after that date.");
                 current.To = body.From;
             }
             // Two steps, so the database never sees two current owners.
@@ -135,7 +136,7 @@ public static class BuildingEndpoints
         people.MapPost("/{id:guid}/invite", async (Guid id, AppDb db, UserManager<AppUser> users, CompanyMail mail) =>
         {
             if (await db.People.SingleOrDefaultAsync(p => p.Id == id) is not { } person) return Results.NotFound();
-            if (person.Email is null) return Problem("Adicione primeiro o e-mail desta pessoa.");
+            if (person.Email is null) return Problem("Adicione primeiro o e-mail desta pessoa.", "Add this person's email first.");
             return await Invite(new AppUser { FullName = person.Name, Email = person.Email, Role = UserRole.Owner, PersonId = person.Id, CompanyId = person.CompanyId }, users, db, mail);
         });
         people.MapPost("/{id:guid}/password-link", async (Guid id, Tenant tenant, AppDb db, UserManager<AppUser> users) =>
@@ -145,8 +146,8 @@ public static class BuildingEndpoints
 
     private static async Task<IResult> SavePerson(Person person, PersonInput body, AppDb db)
     {
-        if (string.IsNullOrWhiteSpace(body.Name)) return Problem("Preencha o nome.");
-        if (!string.IsNullOrWhiteSpace(body.Nif) && !Identifiers.IsValidNif(body.Nif.Trim())) return Problem("O NIF não é válido.");
+        if (string.IsNullOrWhiteSpace(body.Name)) return Problem("Preencha o nome.", "Fill in the name.");
+        if (!string.IsNullOrWhiteSpace(body.Nif) && !Identifiers.IsValidNif(body.Nif.Trim())) return Problem("O NIF não é válido.", "The tax number (NIF) is not valid.");
         (person.Name, person.Nif, person.Email, person.Phone) = (body.Name.Trim(), Clean(body.Nif), Clean(body.Email), Clean(body.Phone));
         if (db.Entry(person).State == EntityState.Detached) db.Add(person);
         await db.SaveChangesAsync();
@@ -156,10 +157,10 @@ public static class BuildingEndpoints
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static string? Check(BuildingInput b) =>
-        string.IsNullOrWhiteSpace(b.Name) ? "Preencha o nome do condomínio."
-        : !Identifiers.IsValidNif(b.Nif) ? "O NIF do condomínio não é válido."
-        : !Identifiers.IsValidIban(b.Iban) ? "O IBAN não é válido."
-        : b.DueDay is < 1 or > 28 ? "O dia de vencimento tem de estar entre 1 e 28." : null;
+        string.IsNullOrWhiteSpace(b.Name) ? Say("Preencha o nome do condomínio.", "Fill in the name of the building.")
+        : !Identifiers.IsValidNif(b.Nif) ? Say("O NIF do condomínio não é válido.", "The tax number (NIF) of the building is not valid.")
+        : !Identifiers.IsValidIban(b.Iban) ? Say("O IBAN não é válido.", "The IBAN is not valid.")
+        : b.DueDay is < 1 or > 28 ? Say("O dia de vencimento tem de estar entre 1 e 28.", "The due day must be between 1 and 28.") : null;
 
     private static void Apply(BuildingInput from, Building to) =>
         (to.Name, to.Address, to.PostalCode, to.City, to.Nif, to.Iban, to.DueDay) =
@@ -167,12 +168,12 @@ public static class BuildingEndpoints
 
     private static async Task<string?> CheckUnit(AppDb db, Guid buildingId, Guid? unitId, UnitInput body)
     {
-        if (string.IsNullOrWhiteSpace(body.Label)) return "Preencha a identificação da fração.";
-        if (body.Permilage <= 0 || decimal.Round(body.Permilage, 3) != body.Permilage) return "A permilagem tem de ser superior a zero, com até 3 casas decimais.";
+        if (string.IsNullOrWhiteSpace(body.Label)) return Say("Preencha a identificação da fração.", "Fill in the name of the unit.");
+        if (body.Permilage <= 0 || decimal.Round(body.Permilage, 3) != body.Permilage) return Say("A permilagem tem de ser superior a zero, com até 3 casas decimais.", "The share must be greater than zero, with up to 3 decimal places.");
         var others = await db.Units.Where(u => u.BuildingId == buildingId && u.Id != unitId).Select(u => new { u.Label, u.Permilage }).ToListAsync();
-        if (others.Any(u => u.Label == body.Label.Trim())) return "Já existe uma fração com esta identificação.";
+        if (others.Any(u => u.Label == body.Label.Trim())) return Say("Já existe uma fração com esta identificação.", "There is already a unit with this name.");
         var free = Quotas.TotalPermilage - others.Sum(u => u.Permilage);
-        return body.Permilage > free ? $"Só restam {free:0.###} de permilagem neste condomínio." : null;
+        return body.Permilage > free ? Say($"Só restam {free:0.###} de permilagem neste condomínio.", $"Only {free:0.###} of the 1000 shares are left in this building.") : null;
     }
 
     /// <summary>Short and without look-alike characters, because people copy it by hand.</summary>

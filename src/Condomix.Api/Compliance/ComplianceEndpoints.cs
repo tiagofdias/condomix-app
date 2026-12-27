@@ -18,7 +18,7 @@ public static class ComplianceEndpoints
         staff.MapPost("/units/{id:guid}/statements", async (Guid id, RequestInput body, AppDb db, Statements statements) =>
         {
             if (!await db.Units.AnyAsync(u => u.Id == id)) return Results.NotFound();
-            if (await db.Ownerships.SingleOrDefaultAsync(o => o.UnitId == id && o.To == null) is not { } owner) return Problem("Esta fração não tem proprietário.");
+            if (await db.Ownerships.SingleOrDefaultAsync(o => o.UnitId == id && o.To == null) is not { } owner) return Problem("Esta fração não tem proprietário.", "This unit has no owner.");
             return Results.Ok(new { (await statements.Request(id, owner.PersonId, body.RequestedOn)).Id });
         });
         staff.MapPost("/statements/{id:guid}/issue", async (Guid id, AppDb db, Statements statements) =>
@@ -45,9 +45,9 @@ public static class ComplianceEndpoints
         });
         building.MapPost("/insurance", async (Guid id, PolicyInput body, AppDb db) =>
         {
-            if (string.IsNullOrWhiteSpace(body.Insurer) || string.IsNullOrWhiteSpace(body.Number)) return Problem("Preencha a seguradora e o número da apólice.");
+            if (string.IsNullOrWhiteSpace(body.Insurer) || string.IsNullOrWhiteSpace(body.Number)) return Problem("Preencha a seguradora e o número da apólice.", "Fill in the insurer and the policy number.");
             Ledger.CheckAmount(body.InsuredAmount);
-            if (body.Coverage == Coverage.Unit && !await db.Units.AnyAsync(u => u.Id == body.UnitId && u.BuildingId == id)) return Problem("Escolha a fração.");
+            if (body.Coverage == Coverage.Unit && !await db.Units.AnyAsync(u => u.Id == body.UnitId && u.BuildingId == id)) return Problem("Escolha a fração.", "Choose the unit.");
             db.Add(new InsurancePolicy { BuildingId = id, Coverage = body.Coverage, UnitId = body.Coverage == Coverage.Unit ? body.UnitId : null, Insurer = body.Insurer.Trim(), Number = body.Number.Trim(), InsuredAmount = body.InsuredAmount, Until = body.Until });
             await db.SaveChangesAsync();
             return Results.NoContent();
