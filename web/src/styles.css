@@ -35,6 +35,9 @@ button.plain { border-color: transparent; }
 .top > a { text-decoration: none; } .top nav { display: flex; flex: 1; gap: 1.25rem; }
 .top nav a, .tabs a { padding: .6rem 0; text-decoration: none; color: var(--quiet); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
 .top nav a:hover, .tabs a:hover { color: var(--cobalt); } .top nav a.active, .tabs a.active { color: var(--ink); border-color: var(--cobalt); }
+.menu { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.groups { display: flex; width: fit-content; max-width: 100%; background: var(--pale); border-radius: 3px; } .groups a { padding: .55rem 1.1rem; color: var(--ink); font-weight: 600; text-decoration: none; border-radius: 3px; } .groups a:hover { color: var(--cobalt); } .groups a.active { background: var(--cobalt); color: #fff; }
+.text { white-space: pre-line; }
 .tabs { display: flex; gap: 1.5rem; overflow-x: auto; border-bottom: 1px solid var(--grout); }
 #content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; max-width: 72rem; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 5rem; justify-items: start; }
 #content > * { width: 100%; } #content > button, #content > a { width: fit-content; }
@@ -91,7 +94,8 @@ tfoot th, tfoot td { font-weight: 700; } tr.more td { border: 0; padding-top: 0;
 
 @media (max-width: 48rem) {
   .welcome { grid-template-columns: 1fr; grid-template-rows: 80px 1fr; } .welcome main { align-content: start; }
-  .buildings a { grid-template-columns: 1fr; } .top nav { order: 3; flex-basis: 100%; overflow-x: auto; } .top > button { margin-left: auto; }
+  .buildings a { grid-template-columns: 1fr; } /* Links outside the screen are never found, so they go to a second line. */
+  .top nav { order: 3; flex-basis: 100%; } .top nav, .tabs { flex-wrap: wrap; gap: 0 1.25rem; } .top > button { margin-left: auto; }
   .facade tbody th { min-width: 6.5rem; padding-right: .5rem; }
 }
 @media print { .top, .noprint, .skip { display: none; } .receipt { border: 0; } section { break-inside: avoid; } .document section { break-inside: auto; } .document .stack { break-inside: avoid; } h2, h3 { break-after: avoid; } .signature { break-inside: avoid; } #content { padding: 0; max-width: none; } :root { font-size: 11pt; } }

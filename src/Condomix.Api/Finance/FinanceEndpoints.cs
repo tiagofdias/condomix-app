@@ -6,6 +6,7 @@ using Condomix.Api.Auth;
 using Condomix.Api.Compliance;
 using Condomix.Api.Data;
 using Condomix.Api.Documents;
+using Condomix.Api.Upkeep;
 using Condomix.Domain;
 using Microsoft.EntityFrameworkCore;
 using static Condomix.Api.Auth.AuthEndpoints;
@@ -126,6 +127,7 @@ public static class FinanceEndpoints
         AssemblyEndpoints.Map(building, staff);
         ComplianceEndpoints.Map(building, staff);
         CaseEndpoints.Map(building);
+        UpkeepEndpoints.Map(building);
         DocumentEndpoints.Map(building);
         WorkEndpoints.Map(building);
 
@@ -134,6 +136,7 @@ public static class FinanceEndpoints
         AssemblyEndpoints.MapOwner(mine);
         ComplianceEndpoints.MapOwner(mine);
         CaseEndpoints.MapOwner(mine);
+        UpkeepEndpoints.MapOwner(mine);
         DocumentEndpoints.MapOwner(mine);
         mine.MapGet("/accounts", (ClaimsPrincipal user, AccountViews views) => views.Accounts(null, user.PersonId()));
         mine.MapGet("/buildings/{id:guid}/accounts/{year:int}", async (Guid id, int year, ClaimsPrincipal user, AppDb db, AccountViews views) =>

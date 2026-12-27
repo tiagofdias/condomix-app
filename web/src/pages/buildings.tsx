@@ -7,6 +7,7 @@ import { AssembliesTab } from './assemblies'
 import { InsuranceTab, PendingStatements, StatementsSection } from './compliance'
 import { CasesTab } from './cases'
 import { DocumentsTab, WorksTab } from './documents'
+import { Alerts, AnnouncementsTab, IncidentsTab, MaintenanceTab } from './upkeep'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
 import { PersonForm } from './people'
@@ -59,18 +60,25 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade', assembleias: 'Assembleias', seguros: 'Seguros', obras: 'Obras', documentos: 'Documentos', processos: 'Processos' }
+/** Twelve pages in one row do not fit a screen, so they are grouped by what people come to do. */
+const groups: [string, Record<string, string>][] = [
+  ['Dinheiro', { quotas: 'Quotas', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade' }],
+  ['Prédio', { fracoes: 'Frações', ocorrencias: 'Ocorrências', manutencao: 'Manutenção', obras: 'Obras', seguros: 'Seguros' }],
+  ['Condóminos', { avisos: 'Avisos', assembleias: 'Assembleias', documentos: 'Documentos', processos: 'Processos' }],
+]
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab, obras: WorksTab, documentos: DocumentsTab, processos: CasesTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab, assembleias: AssembliesTab, seguros: InsuranceTab, obras: WorksTab, documentos: DocumentsTab, processos: CasesTab, ocorrencias: IncidentsTab, manutencao: MaintenanceTab, avisos: AnnouncementsTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>
     {b.archived && <div className="notice title"><p>Este condomínio está arquivado e não emite quotas.</p><Restore id={id} /></div>}
     <PendingStatements id={id} />
-    <nav className="tabs" aria-label="Condomínio">{Object.entries(tabs).map(([key, name]) => <NavLink key={key} to={`/condominios/${id}/${key}`} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined}>{name}</NavLink>)}</nav>
+    <Alerts id={id} />
+    <div className="menu"><nav className="groups" aria-label="Áreas do condomínio">{groups.map(([name, tabs]) => <Link key={name} to={`/condominios/${id}/${Object.keys(tabs)[0]}`} className={tab in tabs ? 'active' : ''} aria-current={tab in tabs ? 'true' : undefined}>{name}</Link>)}</nav>
+      <nav className="tabs" aria-label="Condomínio">{Object.entries((groups.find(([, tabs]) => tab in tabs) ?? groups[0])[1]).map(([key, name]) => <NavLink key={key} to={`/condominios/${id}/${key}`} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined}>{name}</NavLink>)}</nav></div>
     <Page id={id} />
   </>}</Loaded>
 }
