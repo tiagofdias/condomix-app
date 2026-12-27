@@ -25,7 +25,9 @@ public static class FinanceEndpoints
         {
             var id = Guid.Parse((string)context.HttpContext.GetRouteValue("id")!);
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDb>();
-            return await db.Buildings.AnyAsync(b => b.Id == id) ? await next(context) : Results.NotFound();
+            if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } found) return Results.NotFound();
+            if (found.Archived && !HttpMethods.IsGet(context.HttpContext.Request.Method)) return Problem("Este condomínio está arquivado. Reponha-o para continuar.");
+            return await next(context);
         });
 
         building.MapGet("/budgets", async (Guid id, AppDb db) => await db.Budgets.Where(b => b.BuildingId == id).OrderByDescending(b => b.Year).ThenByDescending(b => b.FromMonth).ToListAsync());
@@ -146,7 +148,7 @@ public static class FinanceEndpoints
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<Tenant>().CompanyId = company;
             var (db, ledger) = (scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<Ledger>());
-            foreach (var building in await db.Buildings.ToListAsync()) issued += (await ledger.IssueQuotas(building)).Issued;
+            foreach (var building in await db.Buildings.Where(b => !b.Archived).ToListAsync()) issued += (await ledger.IssueQuotas(building)).Issued;
         }
         return Results.Ok(new { issued });
     }).AllowAnonymous().RequireRateLimiting("auth");

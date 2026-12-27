@@ -20,7 +20,9 @@ public static class BuildingEndpoints
         var buildings = app.MapGroup("/buildings").RequireAuthorization(Access.Staff);
         buildings.MapGet("/", async (AppDb db) => await db.Buildings.OrderBy(b => b.Name).Select(b => new
         {
-            b.Id, b.Name, b.Address, b.City,
+            b.Id, b.Name, b.Address, b.City, b.Archived,
+            hasRecords = db.Budgets.Any(x => x.BuildingId == b.Id) || db.Expenses.Any(x => x.BuildingId == b.Id) || db.BankTransactions.Any(x => x.BuildingId == b.Id)
+                || db.Units.Any(u => u.BuildingId == b.Id && (db.Charges.Any(c => c.UnitId == u.Id) || db.Payments.Any(p => p.UnitId == u.Id))),
             units = db.Units.Count(u => u.BuildingId == b.Id),
             permilage = db.Units.Where(u => u.BuildingId == b.Id).Sum(u => u.Permilage),
         }).ToListAsync());
@@ -42,6 +44,32 @@ public static class BuildingEndpoints
             Apply(body, building);
             await db.SaveChangesAsync();
             return Results.Ok(building);
+        });
+
+        // Deletes a building that was never used. With money records it is only archived, because those are kept.
+        buildings.MapPost("/{id:guid}/remove", async (Guid id, AppDb db) =>
+        {
+            if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } building) return Results.NotFound();
+            var units = await db.Units.Where(u => u.BuildingId == id).ToListAsync();
+            var ids = units.Select(u => u.Id).ToList();
+            var used = await db.Budgets.AnyAsync(x => x.BuildingId == id) || await db.Expenses.AnyAsync(x => x.BuildingId == id) || await db.BankTransactions.AnyAsync(x => x.BuildingId == id)
+                || await db.Charges.AnyAsync(c => ids.Contains(c.UnitId)) || await db.Payments.AnyAsync(p => ids.Contains(p.UnitId));
+            if (used) building.Archived = true;
+            else
+            {
+                db.RemoveRange(await db.Ownerships.Where(o => ids.Contains(o.UnitId)).ToListAsync());
+                db.RemoveRange(units);
+                db.Remove(building);
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { archived = used });
+        });
+        buildings.MapPost("/{id:guid}/restore", async (Guid id, AppDb db) =>
+        {
+            if (await db.Buildings.SingleOrDefaultAsync(b => b.Id == id) is not { } building) return Results.NotFound();
+            building.Archived = false;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
         });
 
         buildings.MapGet("/{id:guid}/units", async (Guid id, AppDb db) => await db.Units.Where(u => u.BuildingId == id).OrderBy(u => u.Label).Select(u => new
