@@ -3,14 +3,14 @@ appId: pt.condomix.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: Cleaning the gutters, timeout: 60000 }
-- tapOn: Issues
+- tapOn: { text: Issues, retryTapIfNoChange: true }
 - extendedWaitUntil: { visible: Broken window, timeout: 30000 }
 - setAirplaneMode: enabled
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: "No connection. You are seeing.*", timeout: 90000 }
 - assertVisible: Cleaning the gutters
 - takeScreenshot: 15-offline
-- tapOn: Issues
+- tapOn: { text: Issues, retryTapIfNoChange: true }
 - extendedWaitUntil: { visible: Broken window, timeout: 60000 }
 - tapOn: Report an issue
 - tapOn: What is the problem

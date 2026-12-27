@@ -5,7 +5,7 @@ appId: pt.condomix.app
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
 - waitForAnimationToEnd
 - scrollUntilVisible: { element: "See payments and receipts|Pay .*" }
-- tapOn: { text: "See payments and receipts|Pay .*", index: 0 }
+- tapOn: { text: "See payments and receipts|Pay .*", index: 0, retryTapIfNoChange: true }
 - scrollUntilVisible: { element: "Receipt no\\. .*" }
 - takeScreenshot: 03-unit
 - tapOn: { text: "Receipt no\\. .*", index: 0 }

@@ -3,7 +3,7 @@ appId: pt.condomix.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: Account, timeout: 60000 }
-- tapOn: Account
+- tapOn: { text: Account, retryTapIfNoChange: true }
 - extendedWaitUntil: { visible: See it as the management, timeout: 30000 }
 - tapOn: See it as the management
 - extendedWaitUntil: { visible: Edifício dos Azulejos, timeout: 60000 }

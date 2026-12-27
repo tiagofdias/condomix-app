@@ -4,7 +4,7 @@ appId: pt.condomix.app
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: My units, timeout: 60000 }
 - waitForAnimationToEnd
-- tapOn: Issues
+- tapOn: { text: Issues, retryTapIfNoChange: true }
 - tapOn: Report an issue
 - tapOn: What is the problem
 - inputText: Broken window

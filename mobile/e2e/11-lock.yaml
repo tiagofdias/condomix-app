@@ -3,7 +3,7 @@ appId: pt.condomix.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: Account, timeout: 60000 }
-- tapOn: Account
+- tapOn: { text: Account, retryTapIfNoChange: true }
 - tapOn: Ask for the fingerprint
 - extendedWaitUntil: { visible: "Confirm that .*", timeout: 30000 }
 - takeScreenshot: 26-pin
