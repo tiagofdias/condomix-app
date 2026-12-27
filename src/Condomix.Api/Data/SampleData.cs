@@ -72,6 +72,14 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
             new Quote { WorkId = facade.Id, SupplierId = painters[0].Id, Date = clock.Today.AddDays(-12), Amount = 18_450m, Note = "Inclui andaimes" },
             new Quote { WorkId = facade.Id, SupplierId = painters[1].Id, Date = clock.Today.AddDays(-9), Amount = 16_900m });
 
+        var debtor = await (from c in db.Charges join u in db.Units on c.UnitId equals u.Id where u.BuildingId == tiles.Id && c.DueDate < clock.Today && !db.Allocations.Any(a => a.ChargeId == c.Id)
+                            orderby c.DueDate select new { c.UnitId, c.PersonId, c.DueDate }).FirstOrDefaultAsync();
+        if (debtor is not null)
+        {
+            var injunction = new LegalCase { BuildingId = tiles.Id, UnitId = debtor.UnitId, PersonId = debtor.PersonId, Kind = CaseKind.Injunction, Title = "Cobrança de quotas em atraso", Number = "0000/26.0YIPRT", Court = "Balcão Nacional de Injunções", StartedOn = debtor.DueDate.AddDays(1) };
+            db.AddRange(injunction, new CaseEvent { LegalCaseId = injunction.Id, Date = injunction.StartedOn, Text = "Requerimento entregue." });
+        }
+
         // One owner is selling, and the policy is about to end.
         var selling = await db.Units.Where(u => u.BuildingId == tiles.Id).OrderBy(u => u.Label).FirstAsync();
         var seller = await db.Ownerships.SingleAsync(o => o.UnitId == selling.Id && o.To == null);

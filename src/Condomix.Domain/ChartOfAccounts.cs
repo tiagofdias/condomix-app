@@ -9,7 +9,7 @@ public record AccountInfo(string Code, string Name, bool ManualEntry = true);
 public static class ChartOfAccounts
 {
     public const string Cash = "11", Bank = "12", ReserveBank = "13", Owners = "21", Suppliers = "22", ReserveFund = "551", Earlier = "56",
-        Quotas = "7221", ExtraQuotas = "7222", ReserveUsed = "788";
+        Quotas = "7221", ExtraQuotas = "7222", ReserveUsed = "788", LateIncome = "7886";
 
     public static readonly IReadOnlyList<AccountInfo> All =
     [
@@ -23,7 +23,7 @@ public static class ChartOfAccounts
         new("6262", "Comunicação"), new("6263", "Seguros"), new("6265", "Contencioso e notariado"), new("6267", "Limpeza, higiene e conforto"), new("6268", "Outros serviços"),
         new("63", "Gastos com o pessoal"), new("681", "Impostos"), new("688", "Outros gastos"), new("6888", "Comissões bancárias"),
         new(Quotas, "Quotas ordinárias", false), new(ExtraQuotas, "Quotas extraordinárias", false),
-        new("781", "Rendimentos das partes comuns"), new(ReserveUsed, "Utilização do fundo de reserva", false), new("789", "Outros rendimentos"), new("791", "Juros recebidos"),
+        new("781", "Rendimentos das partes comuns"), new(ReserveUsed, "Utilização do fundo de reserva", false), new(LateIncome, "Juros e multas por atraso", false), new("789", "Outros rendimentos"), new("791", "Juros recebidos"),
     ];
 
     private static readonly Dictionary<string, AccountInfo> ByCode = All.ToDictionary(a => a.Code);

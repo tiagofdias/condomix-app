@@ -20,7 +20,8 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
 {
     public IQueryable<ChargeStatus> Charges(IQueryable<Charge> charges) => charges.Select(c => new ChargeStatus(
         c.Id, c.UnitId, c.PersonId, c.Kind, c.Period, c.DueDate, c.Description, c.Amount,
-        db.Allocations.Where(a => a.ChargeId == c.Id).Sum(a => a.Amount)));
+        // A cancelled charge and the record that cancels it count as settled, so nothing is owed for either.
+        c.ReversesChargeId != null || db.Charges.Any(r => r.ReversesChargeId == c.Id) ? c.Amount : db.Allocations.Where(a => a.ChargeId == c.Id).Sum(a => a.Amount)));
 
     public async Task ApproveBudget(Building building, int year, int fromMonth, decimal annualAmount, decimal reservePercent)
     {
@@ -113,6 +114,69 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
             });
         await db.SaveChangesAsync();
         foreach (var unit in units) await ApplyCredit(unit.Id);
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Legal interest until today on each late debt, by unit and person. Interest and penalties do not earn interest.</summary>
+    public async Task<Dictionary<(Guid Unit, Guid Person), decimal>> Interest(Guid buildingId)
+    {
+        var today = clock.Today;
+        var charges = db.Charges.Where(c => c.DueDate < today && db.Units.Any(u => u.Id == c.UnitId && u.BuildingId == buildingId));
+        var late = (await Charges(charges.Where(c => c.Kind != ChargeKind.Interest && c.Kind != ChargeKind.Penalty)).ToListAsync()).Where(c => c.Outstanding > 0);
+        var charged = (await db.Charges.Where(c => c.Kind == ChargeKind.Interest && c.ReversesChargeId == null && !db.Charges.Any(r => r.ReversesChargeId == c.Id) && db.Units.Any(u => u.Id == c.UnitId && u.BuildingId == buildingId))
+            .ToListAsync()).GroupBy(c => (c.UnitId, c.PersonId)).ToDictionary(g => g.Key, g => g.Max(c => c.Period));
+        return late.GroupBy(c => (c.UnitId, c.PersonId)).ToDictionary(g => g.Key, g => decimal.Round(
+            g.Sum(c => DebtRules.Interest(c.Outstanding, c.DueDate, charged.TryGetValue(g.Key, out var until) ? until : null, today)), 2, MidpointRounding.AwayFromZero));
+    }
+
+    public async Task ChargeInterest(Guid buildingId, Guid unitId, Guid personId)
+    {
+        await RequireOpenYear(buildingId, clock.Today);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await LockUnit(unitId);
+        if ((await Interest(buildingId)).GetValueOrDefault((unitId, personId)) is not (> 0 and var amount)) throw new DomainException("Não há juros por lançar.");
+        AddLate(ChargeKind.Interest, unitId, personId, amount, clock.Today, $"Juros de mora até {clock.Today:dd/MM/yyyy}");
+        await db.SaveChangesAsync();
+        await ApplyCredit(unitId);
+        await transaction.CommitAsync();
+    }
+
+    public async Task ChargePenalty(Guid buildingId, Guid unitId, Guid personId, decimal amount, DateOnly dueDate, string reason)
+    {
+        CheckAmount(amount);
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique a assembleia ou o artigo do regulamento que aprovou a multa.");
+        if (dueDate < clock.Today) throw new DomainException("A data limite não pode ser no passado.");
+        await RequireOpenYear(buildingId, clock.Today);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await LockUnit(unitId);
+        if (!await db.Ownerships.AnyAsync(o => o.UnitId == unitId && o.PersonId == personId)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.");
+        AddLate(ChargeKind.Penalty, unitId, personId, amount, dueDate, $"Multa: {reason.Trim()}");
+        await db.SaveChangesAsync();
+        await ApplyCredit(unitId);
+        await transaction.CommitAsync();
+    }
+
+    private void AddLate(ChargeKind kind, Guid unitId, Guid personId, decimal amount, DateOnly dueDate, string description) =>
+        db.Add(new Charge { UnitId = unitId, PersonId = personId, Kind = kind, Period = clock.Today, DueDate = dueDate, Amount = amount, Description = description });
+
+    /// <summary>Cancels interest or a penalty. Money already paid for it goes to the other debts, or stays as credit.</summary>
+    public async Task ReverseLateCharge(Charge charge, string reason)
+    {
+        if (charge.Kind is not (ChargeKind.Interest or ChargeKind.Penalty) || charge.ReversesChargeId is not null) throw new DomainException("Só pode anular juros e multas.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indique o motivo da anulação.");
+        await RequireOpenYear(await db.Units.Where(u => u.Id == charge.UnitId).Select(u => u.BuildingId).SingleAsync(), clock.Today);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await LockUnit(charge.UnitId);
+        if (await db.Charges.AnyAsync(c => c.ReversesChargeId == charge.Id)) throw new DomainException("Este valor já foi anulado.");
+        foreach (var paid in await db.Allocations.Where(a => a.ChargeId == charge.Id).GroupBy(a => a.PaymentId).Select(g => new { g.Key, Amount = g.Sum(a => a.Amount) }).Where(p => p.Amount != 0).ToListAsync())
+            db.Add(new Allocation { PaymentId = paid.Key, ChargeId = charge.Id, Amount = -paid.Amount });
+        db.Add(new Charge
+        {
+            UnitId = charge.UnitId, PersonId = charge.PersonId, Kind = charge.Kind, Period = clock.Today, DueDate = clock.Today,
+            Amount = -charge.Amount, Description = $"Anulação de {charge.Description}: {reason.Trim()}", ReversesChargeId = charge.Id,
+        });
+        await db.SaveChangesAsync();
+        await ApplyCredit(charge.UnitId);
         await transaction.CommitAsync();
     }
 

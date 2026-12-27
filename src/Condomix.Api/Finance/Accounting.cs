@@ -29,7 +29,7 @@ public class Accounting(AppDb db, AccountViews views)
 
         foreach (var c in await db.Charges.Where(c => units.Keys.Contains(c.UnitId) && c.Period < end).ToListAsync())
         {
-            var account = c.Kind switch { ChargeKind.Quota => ChartOfAccounts.Quotas, ChargeKind.Reserve => ChartOfAccounts.ReserveFund, _ => ChartOfAccounts.ExtraQuotas };
+            var account = c.Kind switch { ChargeKind.Quota => ChartOfAccounts.Quotas, ChargeKind.Reserve => ChartOfAccounts.ReserveFund, ChargeKind.Interest or ChargeKind.Penalty => ChartOfAccounts.LateIncome, _ => ChartOfAccounts.ExtraQuotas };
             var party = Party(c.UnitId, c.PersonId);
             journal.Add(new(c.Period, "charge", c.Id, c.Description, [Books.Debit(ChartOfAccounts.Owners, c.Amount, party), Books.Credit(account, c.Amount, party)]));
         }

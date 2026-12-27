@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, day, documentCategories, money, parseNumber, today, type Doc, type Quote, type Supplier, type Work, type WorkKind } from '../api'
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } from '../ui'
 import { SupplierForm } from './accounting'
+import { MyCases } from './cases'
 
 const accepted = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt,.csv'
 const size = (bytes: number) => bytes >= 1048576 ? `${(bytes / 1048576).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} MB` : `${Math.ceil(bytes / 1024)} KB`
@@ -40,7 +41,7 @@ function DocumentForm({ id, document, done }: { id: string; document?: Doc; done
 export function MyDocuments() {
   const documents = useApi<Doc[]>('/my/documents')
   return <><h1>Documentos</h1><Loaded query={documents}>{list => <Table head={['Documento', 'Condomínio', 'Data']} empty="A administração ainda não partilhou documentos.">
-    {list.map(d => <tr key={d.id}><td><a href={`/api/my/documents/${d.id}/file`} download>{d.title}</a><small>{documentCategories[d.category]}, {size(d.size)}</small></td><td>{d.building}</td><td>{day(d.date)}</td></tr>)}</Table>}</Loaded></>
+    {list.map(d => <tr key={d.id}><td><a href={`/api/my/documents/${d.id}/file`} download>{d.title}</a><small>{documentCategories[d.category]}, {size(d.size)}</small></td><td>{d.building}</td><td>{day(d.date)}</td></tr>)}</Table>}</Loaded><MyCases /></>
 }
 
 /* Works and their quotes */

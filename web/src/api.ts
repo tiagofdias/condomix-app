@@ -7,8 +7,8 @@ export type Unit = { id: string; label: string; type: UnitType; permilage: numbe
 export type Person = { id: string; name: string; nif: string | null; email: string | null; phone: string | null; units: string[]; hasAccount: boolean }
 export type Budget = { id: string; year: number; fromMonth: number; annualAmount: number; reservePercent: number }
 export type MapRow = { unitId: string; unitLabel: string; ownerName: string | null; months: { month: number; amount: number; paid: number; status: 'none' | 'open' | 'paid' | 'partial' | 'late' }[] }
-export type Debt = { unitId: string; unitLabel: string; personId: string; personName: string; total: number; oldestDueDate: string; daysLate: number; legalDeadline: string; daysToLegalDeadline: number; legalMinimum: number }
-export type YearAccounts = Record<'budgetedQuotas' | 'budgetedReserve' | 'chargedQuotas' | 'chargedReserve' | 'chargedExtra' | 'received' | 'expenses' | 'expensesFromReserve' | 'reserveBalance', number>
+export type Debt = { unitId: string; unitLabel: string; personId: string; personName: string; total: number; oldestDueDate: string; daysLate: number; legalDeadline: string; daysToLegalDeadline: number; legalMinimum: number; interest: number; hasCase: boolean }
+export type YearAccounts = Record<'budgetedQuotas' | 'budgetedReserve' | 'chargedQuotas' | 'chargedReserve' | 'chargedExtra' | 'chargedLate' | 'received' | 'expenses' | 'expensesFromReserve' | 'reserveBalance', number>
 export type Supplier = { id: string; name: string; nif: string | null; iban: string | null; email: string | null; phone: string | null; owed: number }
 export type Expense = { id: string; date: string; dueDate: string; invoiceNumber: string | null; supplier: string; account: string; description: string; amount: number; paid: number; paidFromReserve: boolean; isReversal: boolean; cancelled: boolean }
 export type AccountInfo = { code: string; name: string; manualEntry: boolean }
@@ -21,7 +21,7 @@ export type AnnualReport = {
 }
 export type BankLine = { id: string; date: string; description: string; amount: number; suggestedUnitId: string | null; reason: 'reference' | 'amount' | null }
 export type Payment = { id: string; receiptNumber: number; date: string; amount: number; method: keyof typeof methods; note: string | null; cancelled: boolean; isReversal: boolean }
-export type Charge = { id: string; description: string; dueDate: string; amount: number; paid: number; outstanding: number }
+export type Charge = { id: string; kind: 'Quota' | 'Reserve' | 'Extra' | 'Interest' | 'Penalty'; description: string; dueDate: string; amount: number; paid: number; outstanding: number }
 export type Account = {
   unitId: string; unitLabel: string; buildingId: string; buildingName: string; buildingNif: string; iban: string; paymentReference: string
   personId: string; personName: string; currentOwner: boolean; dueNow: number; credit: number; charges: Charge[]; payments: Payment[]
@@ -41,6 +41,9 @@ export type Doc = { id: string; building: string; title: string; category: keyof
 export type WorkKind = 'Ordinary' | 'Extraordinary' | 'Innovation'
 export type Quote = { id: string; supplier: string; date: string; amount: number; note: string | null; documentId: string | null; chosen: boolean }
 export type Work = { id: string; title: string; kind: WorkKind; fewerQuotesAllowed: boolean; quotes: Quote[]; missingQuotes: number }
+export const caseKinds = { Court: 'Ação em tribunal', Injunction: 'Injunção', Arbitration: 'Arbitragem', Offence: 'Contraordenação', Administrative: 'Procedimento administrativo' }
+export type LegalCase = { id: string; building: string; kind: keyof typeof caseKinds; title: string; number: string | null; court: string | null; startedOn: string; closedOn: string | null; confidential: boolean; informedOn: string | null
+  nextNotice: string | null; unitId: string | null; personId: string | null; events: { id: string; date: string; text: string }[] }
 export type Majority = 'None' | 'Simple' | 'TwoThirds' | 'Innovation' | 'NoOpposition' | 'Unanimous'
 export type Choice = 'For' | 'Against' | 'Abstain'
 export type Presence = 'Absent' | 'Present' | 'Represented'

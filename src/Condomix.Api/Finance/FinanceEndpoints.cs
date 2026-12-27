@@ -17,6 +17,7 @@ public static class FinanceEndpoints
     public record BudgetInput(int Year, int FromMonth, decimal AnnualAmount, decimal ReservePercent);
     public record ExtraInput(string Description, decimal Amount, DateOnly DueDate);
     public record PaymentInput(Guid UnitId, DateOnly Date, decimal Amount, PaymentMethod Method, Guid? PersonId = null, string? Note = null);
+    public record PenaltyInput(decimal Amount, DateOnly DueDate, string Reason);
     public record ReverseInput(string Reason);
     public record StatementInput(string Csv);
     public record MatchInput(Guid UnitId, Guid? PersonId = null);
@@ -46,6 +47,18 @@ public static class FinanceEndpoints
         });
         building.MapGet("/map/{year:int}", (Guid id, int year, AccountViews views) => views.Map(id, year));
         building.MapGet("/debts", (Guid id, AccountViews views) => views.Debts(id));
+        building.MapPost("/debts/{unit:guid}/{person:guid}/interest", async (Guid id, Guid unit, Guid person, AppDb db, Ledger ledger) =>
+        {
+            if (!await db.Units.AnyAsync(u => u.Id == unit && u.BuildingId == id)) return Results.NotFound();
+            await ledger.ChargeInterest(id, unit, person);
+            return Results.NoContent();
+        });
+        building.MapPost("/debts/{unit:guid}/{person:guid}/penalty", async (Guid id, Guid unit, Guid person, PenaltyInput body, AppDb db, Ledger ledger) =>
+        {
+            if (!await db.Units.AnyAsync(u => u.Id == unit && u.BuildingId == id)) return Results.NotFound();
+            await ledger.ChargePenalty(id, unit, person, body.Amount, body.DueDate, body.Reason);
+            return Results.NoContent();
+        });
         building.MapGet("/accounts/{year:int}", (Guid id, int year, AccountViews views) => views.Year(id, year));
 
         building.MapGet("/bank", (Guid id, AppDb db, Ledger ledger) => BankLines(id, db, ledger));
@@ -103,9 +116,16 @@ public static class FinanceEndpoints
             await ledger.ReversePayment(payment, body.Reason);
             return Results.NoContent();
         });
+        staff.MapPost("/charges/{id:guid}/reverse", async (Guid id, ReverseInput body, AppDb db, Ledger ledger) =>
+        {
+            if (await db.Charges.SingleOrDefaultAsync(c => c.Id == id) is not { } charge) return Results.NotFound();
+            await ledger.ReverseLateCharge(charge, body.Reason);
+            return Results.NoContent();
+        });
         AccountingEndpoints.Map(building, staff);
         AssemblyEndpoints.Map(building, staff);
         ComplianceEndpoints.Map(building, staff);
+        CaseEndpoints.Map(building);
         DocumentEndpoints.Map(building);
         WorkEndpoints.Map(building);
 
@@ -113,6 +133,7 @@ public static class FinanceEndpoints
         var mine = app.MapGroup("/my").RequireAuthorization(Access.Owner);
         AssemblyEndpoints.MapOwner(mine);
         ComplianceEndpoints.MapOwner(mine);
+        CaseEndpoints.MapOwner(mine);
         DocumentEndpoints.MapOwner(mine);
         mine.MapGet("/accounts", (ClaimsPrincipal user, AccountViews views) => views.Accounts(null, user.PersonId()));
         mine.MapGet("/buildings/{id:guid}/accounts/{year:int}", async (Guid id, int year, ClaimsPrincipal user, AppDb db, AccountViews views) =>

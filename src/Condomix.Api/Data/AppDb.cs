@@ -37,6 +37,8 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<DocumentFile> DocumentFiles => Set<DocumentFile>();
     public DbSet<Work> Works => Set<Work>();
     public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<LegalCase> LegalCases => Set<LegalCase>();
+    public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -103,6 +105,11 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<Quote, Work>(builder, q => new { q.CompanyId, q.WorkId });
         Link<Quote, Supplier>(builder, q => new { q.CompanyId, q.SupplierId });
         Link<Quote, Document>(builder, q => new { q.CompanyId, q.DocumentId });
+        Link<LegalCase, Building>(builder, c => new { c.CompanyId, c.BuildingId });
+        Link<LegalCase, Unit>(builder, c => new { c.CompanyId, c.UnitId });
+        Link<LegalCase, Person>(builder, c => new { c.CompanyId, c.PersonId });
+        Link<CaseEvent, LegalCase>(builder, e => new { e.CompanyId, e.LegalCaseId });
+        Link<Charge, Charge>(builder, c => new { c.CompanyId, c.ReversesChargeId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 
@@ -120,6 +127,7 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<Charge>().HasIndex(c => new { c.UnitId, c.Kind, c.Period }).IsUnique().HasFilter("\"BudgetId\" IS NOT NULL");
         builder.Entity<Payment>().HasIndex(p => new { p.CompanyId, p.ReceiptNumber }).IsUnique();
         builder.Entity<Payment>().HasIndex(p => p.ReversesPaymentId).IsUnique();
+        builder.Entity<Charge>().HasIndex(c => c.ReversesChargeId).IsUnique();
         builder.Entity<Expense>().HasIndex(x => x.ReversesExpenseId).IsUnique();
         builder.Entity<ExpensePayment>().HasIndex(p => p.ReversesExpensePaymentId).IsUnique();
         builder.Entity<ManualEntry>().HasIndex(m => m.ReversesManualEntryId).IsUnique();

@@ -22,6 +22,18 @@ public static class PaymentAllocator
 
 public static class DebtRules
 {
+    /// <summary>The legal interest rate for civil debts (Civil Code, art. 559, and Portaria 291/2003). Change it here if a new one is published.</summary>
+    public const decimal InterestRate = 0.04m;
+
+    /// <summary>Simple interest on what is still unpaid, not yet rounded, from the day after the due date or after the last interest charged.</summary>
+    public static decimal Interest(decimal outstanding, DateOnly dueDate, DateOnly? chargedUntil, DateOnly today)
+    {
+        var from = chargedUntil > dueDate ? chargedUntil.Value : dueDate;
+        return today <= from ? 0 : outstanding * InterestRate * (today.DayNumber - from.DayNumber) / 365;
+    }
+
+    /// <summary>Months between two notices to the owners about a process (Civil Code, art. 1436).</summary>
+    public const int CaseNoticeMonths = 6;
     /// <summary>Quotes needed before extraordinary works or innovations are decided (Civil Code, art. 1436).</summary>
     public const int QuotesNeeded = 3;
     /// <summary>Days to issue the declaration an owner needs to sell (Civil Code, art. 1424-A).</summary>
