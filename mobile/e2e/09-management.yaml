@@ -11,6 +11,11 @@ appId: pt.condomix.app
 - tapOn: Edifício dos Azulejos
 - extendedWaitUntil: { visible: Broken window, timeout: 60000 }
 - takeScreenshot: 19-building
+- tapOn: View photo
+- extendedWaitUntil: { notVisible: "New issue", timeout: 30000 }
+- takeScreenshot: 19-photo
+- back
+- extendedWaitUntil: { visible: Broken window, timeout: 30000 }
 - tapOn: { text: Answer, below: Broken window, index: 0 }
 - tapOn: Solved
 - scrollUntilVisible: { element: Save answer }

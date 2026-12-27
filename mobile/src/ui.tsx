@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native'
@@ -58,6 +59,7 @@ export function Screen({ tab, children }: { tab?: boolean; children: ReactNode }
   const edge = useSafeAreaInsets()
   const offline = useOfflineSince()
   return <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={tab ? 0 : 56 + edge.top} style={{ flex: 1, backgroundColor: color.tile }}>
+    {offline !== null && tab && <StatusBar style="light" />}
     {offline !== null && <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.ink, paddingHorizontal: 20, paddingBottom: 10, paddingTop: tab ? edge.top + 10 : 10 }}>
       <P style={{ color: color.tile, fontSize: 14, lineHeight: 20 }}>{t`Sem ligação. Está a ver o que foi guardado em ${new Date(offline).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`}</P></View>}
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 20, padding: 20, paddingTop: tab && offline === null ? edge.top + 20 : 20, paddingBottom: 32 + (tab ? 0 : edge.bottom), width: '100%', maxWidth: 720, alignSelf: 'center' }}

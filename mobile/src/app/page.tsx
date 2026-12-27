@@ -34,7 +34,7 @@ export default function Page() {
     {failed ? <View style={{ padding: 20, gap: 12 }}><Notice bad>{t`Sem ligação ao servidor. Verifique a internet e tente novamente.`}</Notice><Button onPress={() => setFailed(false)}>{t`Tentar novamente`}</Button></View>
       : <WebView<object> ref={view} source={{ uri: server + path }} sharedCookiesEnabled originWhitelist={['https://*', 'http://*']} style={{ backgroundColor: color.tile }}
         injectedJavaScriptBeforeContentLoaded={`localStorage.setItem('language', '${lang()}'); true;`} injectedJavaScript={FIT}
-        onMessage={e => { if (e.nativeEvent.url.startsWith(`${server}/`)) print.mutate(e.nativeEvent.data) }} onNavigationStateChange={s => setBack(s.canGoBack)} onError={() => setFailed(true)}
+        onMessage={e => { if (`${e.nativeEvent.url}/`.startsWith(`${server}/`)) print.mutate(e.nativeEvent.data) }} onNavigationStateChange={s => setBack(s.canGoBack)} onError={() => setFailed(true)}
         onShouldStartLoadWithRequest={r => { if (r.url.startsWith(`${server}/`)) return true; void Linking.openURL(r.url); return false }}
         startInLoadingState renderLoading={() => <ActivityIndicator color={color.cobalt} style={{ position: 'absolute', alignSelf: 'center', top: 40 }} />} />}</View>
 }
