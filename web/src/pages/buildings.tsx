@@ -1,7 +1,8 @@
 import { Link, NavLink, useNavigate, useParams } from 'react-router'
 import { useState } from 'react'
-import { api, day, money, months, parseNumber, thisYear, today, unitTypes, type BankLine, type Budget, type Building, type BuildingSummary, type Debt, type Expense, type Person, type Unit } from '../api'
+import { api, day, money, months, parseNumber, thisYear, today, unitTypes, type BankLine, type Budget, type Building, type BuildingSummary, type Debt, type Person, type Unit } from '../api'
 import { Amount, Dialog, Field, Form, Loaded, Select, Table, useApi, useSave } from '../ui'
+import { BooksTab, ExpensesTab } from './accounting'
 import { Facade } from './facade'
 import { YearTable } from './ledger'
 import { PersonForm } from './people'
@@ -54,12 +55,12 @@ function BuildingForm({ building, done }: { building?: Building; done: (b: Build
   </Form>
 }
 
-const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas' }
+const tabs = { quotas: 'Quotas', fracoes: 'Frações', dividas: 'Dívidas', banco: 'Banco', despesas: 'Despesas', contas: 'Contas', contabilidade: 'Contabilidade' }
 
 export function BuildingPage() {
   const { id = '', tab = 'quotas' } = useParams()
   const building = useApi<Building>(`/buildings/${id}`)
-  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab }
+  const pages = { quotas: QuotasTab, fracoes: UnitsTab, dividas: DebtsTab, banco: BankTab, despesas: ExpensesTab, contas: AccountsTab, contabilidade: BooksTab }
   const Page = pages[tab as keyof typeof pages] ?? QuotasTab
   return <Loaded query={building}>{b => <>
     <header className="title"><div><h1>{b.name}</h1><p>{b.address}, {b.postalCode} {b.city}</p></div><Dialog button="Editar dados" title="Editar condomínio">{close => <BuildingForm building={b} done={close} />}</Dialog></header>
@@ -128,11 +129,11 @@ function UnitsTab({ id }: { id: string }) {
 function DebtsTab({ id }: { id: string }) {
   const debts = useApi<Debt[]>(`/buildings/${id}/debts`)
   return <Loaded query={debts}>{list => <section>
-    {list.length > 0 && <p>Total em atraso: <strong>{money(list.reduce((sum, d) => sum + d.total, 0))}</strong>. A lei dá 90 dias ao administrador, desde o primeiro incumprimento, para agir em tribunal (Decreto-Lei 268/94, artigo 6.º). Confirme com um advogado os casos em que a assembleia decidiu de outra forma.</p>}
+    {list.length > 0 && <p>Total em atraso: <strong>{money(list.reduce((sum, d) => sum + d.total, 0))}</strong>. Quando a dívida chega a {money(list[0].legalMinimum)}, a lei dá ao administrador 90 dias, desde o primeiro incumprimento, para agir em tribunal, salvo se a assembleia decidir outra coisa (Decreto-Lei 268/94, artigo 6.º).</p>}
     <Table head={['Fração', 'Devedor', ['Em dívida', 'number'], 'Desde', 'Prazo para agir']} empty="Não há quotas em atraso.">
       {list.map(d => <tr key={d.unitId + d.personId}><td><Link to={`/fracoes/${d.unitId}`}>{d.unitLabel}</Link></td><td>{d.personName}</td><td className="number">{money(d.total)}</td>
         <td>{day(d.oldestDueDate)}<small>{d.daysLate} {d.daysLate === 1 ? 'dia' : 'dias'} de atraso</small></td>
-        <td className={d.daysToLegalDeadline <= 15 ? 'alert' : ''}>{day(d.legalDeadline)}<small>{d.daysToLegalDeadline < 0 ? 'Prazo ultrapassado' : d.daysToLegalDeadline === 0 ? 'Termina hoje' : `Faltam ${d.daysToLegalDeadline} ${d.daysToLegalDeadline === 1 ? 'dia' : 'dias'}`}</small></td></tr>)}
+        {d.total < d.legalMinimum ? <td>Sem prazo<small>Abaixo do valor mínimo</small></td> : <td className={d.daysToLegalDeadline <= 15 ? 'alert' : ''}>{day(d.legalDeadline)}<small>{d.daysToLegalDeadline < 0 ? 'Prazo ultrapassado' : d.daysToLegalDeadline === 0 ? 'Termina hoje' : `Faltam ${d.daysToLegalDeadline} ${d.daysToLegalDeadline === 1 ? 'dia' : 'dias'}`}</small></td>}</tr>)}
     </Table></section>}</Loaded>
 }
 
@@ -166,23 +167,6 @@ function BankRow({ line, units }: { line: BankLine; units: Unit[] }) {
       <button className="primary" disabled={!unit || match.isPending} onClick={() => match.mutate(undefined)}>Registar pagamento</button><button disabled={ignore.isPending} onClick={() => ignore.mutate(undefined)}>Não é quota</button></div>
       {line.reason && unit === line.suggestedUnitId && <small>{line.reason === 'reference' ? 'Reconhecida pela referência.' : 'Sugestão: o valor é igual ao que a fração deve.'}</small>}
       {error && <small className="alert" role="alert">{error.message}</small>}</td></tr>
-}
-
-function ExpensesTab({ id }: { id: string }) {
-  const expenses = useApi<Expense[]>(`/buildings/${id}/expenses`)
-  const reverse = useSave((expense: string) => api(`/expenses/${expense}/reverse`, {}))
-  return <section><header><p>As despesas não se apagam. Para corrigir, anule e registe de novo.</p>
-    <Dialog button="Nova despesa" title="Nova despesa" className="primary">{close => <Form submit="Registar despesa" done={close} save={v => api(`/buildings/${id}/expenses`, {
-      date: v.text('date'), supplier: v.text('supplier'), category: v.text('category'), description: v.text('description'), amount: parseNumber(v.text('amount')), paidFromReserve: v.checked('reserve') })}>
-      <Field label="Descrição" name="description" required /><div className="pair"><Field label="Data" name="date" type="date" defaultValue={today()} required /><Amount label="Valor" name="amount" /></div>
-      <Field label="Fornecedor" name="supplier" required /><Field label="Categoria" name="category" list="categories" required /><datalist id="categories">{['Limpeza', 'Eletricidade', 'Água', 'Elevador', 'Seguro', 'Manutenção', 'Obras', 'Administração'].map(c => <option key={c} value={c} />)}</datalist>
-      <label className="check"><input type="checkbox" name="reserve" /> Paga pelo fundo de reserva</label>
-    </Form>}</Dialog></header>
-    {reverse.error && <p className="notice bad" role="alert">{reverse.error.message}</p>}
-    <Loaded query={expenses}>{list => <Table head={['Data', 'Descrição', 'Categoria', ['Valor', 'number'], '']} empty="Ainda não há despesas.">
-      {list.map(x => <tr key={x.id} className={x.cancelled || x.isReversal ? 'cancelled' : ''}><td>{day(x.date)}</td><td>{x.description}<small>{x.supplier}{x.paidFromReserve && ', fundo de reserva'}</small></td><td>{x.category}</td><td className="number">{money(x.amount)}</td>
-        <td className="end">{x.cancelled ? 'Anulada' : !x.isReversal && <button onClick={() => confirm(`Anular a despesa "${x.description}"?`) && reverse.mutate(x.id)}>Anular</button>}</td></tr>)}
-    </Table>}</Loaded></section>
 }
 
 function AccountsTab({ id }: { id: string }) {

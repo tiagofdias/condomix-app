@@ -35,10 +35,24 @@ public class SampleData(AppDb db, Tenant tenant, UserManager<AppUser> users, Led
         await AddBuilding("Edifício do Jardim", "Largo Imaginário 3", "Coimbra", 7_200m,
             [("R/C", UnitType.Apartment, 240), ("1.º", UnitType.Apartment, 260), ("2.º", UnitType.Apartment, 260), ("3.º", UnitType.Apartment, 240)], people.AsEnumerable().Reverse().ToList(), year);
 
-        db.AddRange(
-            new Expense { BuildingId = tiles.Id, Date = new DateOnly(year, 1, 5), Supplier = "Elevadores Exemplo", Category = "Manutenção", Description = "Contrato do elevador", Amount = 410m },
-            new Expense { BuildingId = tiles.Id, Date = new DateOnly(year, 1, 5), Supplier = "Limpezas Exemplo", Category = "Limpeza", Description = "Limpeza das escadas", Amount = 240m });
+        var suppliers = new[] { "Elevadores Exemplo", "Limpezas Exemplo", "Energia Exemplo", "Seguros Exemplo" }.Select(name => new Supplier { Name = name }).ToList();
+        db.AddRange(suppliers);
         await db.SaveChangesAsync();
+        for (var month = new DateOnly(year, 1, 5); month <= clock.Today && month.Year == year; month = month.AddMonths(1))
+        {
+            // The newest invoice of each supplier is still waiting to be paid.
+            MoneyAccount? paid = month.AddMonths(1) <= clock.Today ? MoneyAccount.Bank : null;
+            await Expense(0, "6226", "Manutenção do elevador", 410m);
+            await Expense(1, "6267", "Limpeza das escadas", 240m);
+            await Expense(2, "6241", "Luz das partes comuns", 86.40m + month.Month);
+
+            Task Expense(int supplier, string account, string description, decimal amount) => ledger.AddExpense(new Expense
+            {
+                BuildingId = tiles.Id, SupplierId = suppliers[supplier].Id, Date = month, DueDate = month.AddDays(20), InvoiceNumber = $"FT {year}/{supplier + 1}{month.Month:00}",
+                Account = account, Description = $"{description} {month:MM/yyyy}", Amount = amount,
+            }, paid);
+        }
+        await ledger.AddExpense(new Expense { BuildingId = tiles.Id, SupplierId = suppliers[3].Id, Date = new DateOnly(year, 1, 2), DueDate = new DateOnly(year, 1, 31), Account = "6263", Description = "Seguro do edifício", Amount = 980m }, MoneyAccount.Bank);
     }
 
     private async Task<Building> AddBuilding(string name, string address, string city, decimal budget, (string Label, UnitType Type, int Permilage)[] units, List<Person> people, int year)

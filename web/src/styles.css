@@ -22,6 +22,11 @@ button, .upload { font: inherit; font-weight: 600; min-height: 2.75rem; padding:
 button:hover, .upload:hover { background: var(--pale); }
 button.primary { background: var(--cobalt); color: var(--tile); } button.primary:hover { background: var(--deep); }
 button:disabled { opacity: .55; cursor: default; }
+.button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1rem; border: 1.5px solid var(--cobalt); border-radius: 3px; font-weight: 600; text-decoration: none; } .button:hover { background: var(--pale); }
+td button.linklike { min-height: 0; padding: 0; border: 0; text-align: left; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; background: none; }
+button.start { justify-self: start; align-self: start; }
+td:first-child:has(+ td.number) { min-width: 9rem; }
+.switch { display: flex; } .switch button + button { margin-left: -1.5px; } .switch button[aria-pressed=true] { background: var(--cobalt); color: var(--tile); }
 button.plain { border-color: transparent; }
 .upload { display: inline-block; width: fit-content; } .upload input { position: absolute; opacity: 0; width: 1px; } .upload:focus-within { outline: 3px solid var(--ochre); outline-offset: 2px; }
 
@@ -56,6 +61,8 @@ th { text-align: left; font-weight: 600; } thead th { color: var(--quiet); font-
 th, td { padding: .7rem 1rem .7rem 0; vertical-align: top; } :not(.facade) > * > tr { border-bottom: 1px solid var(--pale); }
 td.number, th.number { text-align: right; white-space: nowrap; } th:last-child, td:last-child { padding-right: 0; } td.end { text-align: right; white-space: nowrap; padding-right: 0; } td.end > * { margin-left: .5rem; } td button { min-height: 2.25rem; padding: .2rem .7rem; }
 tr.cancelled td { color: var(--quiet); } tr.cancelled .number { text-decoration: line-through; }
+tfoot th, tfoot td { font-weight: 700; } tr.more td { border: 0; padding-top: 0; } tr:has(+ tr.more) { border: 0; }
+.signature { margin-top: 3rem; padding-top: .5rem; border-top: 1px solid var(--ink); width: 18rem !important; }
 .sums { max-width: 36rem; } .sums tfoot { font-size: 1.1rem; } .sums tfoot th, .sums tfoot td { border-top: 2px solid var(--ink); font-weight: 700; }
 
 /* The front of the building is the one place with ornament. */
@@ -83,4 +90,5 @@ tr.cancelled td { color: var(--quiet); } tr.cancelled .number { text-decoration:
   .buildings a { grid-template-columns: 1fr; } .top nav { order: 3; flex-basis: 100%; overflow-x: auto; } .top > button { margin-left: auto; }
   .facade tbody th { min-width: 6.5rem; padding-right: .5rem; }
 }
-@media print { .top, .noprint, .skip { display: none; } .receipt { border: 0; } }
+@media print { .top, .noprint, .skip { display: none; } .receipt { border: 0; } section { break-inside: avoid; } #content { padding: 0; max-width: none; } :root { font-size: 11pt; } }
+@page { margin: 16mm; }

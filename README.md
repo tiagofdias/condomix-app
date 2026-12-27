@@ -2,7 +2,8 @@
 
 Condominium management for small administration companies and their owners. The app is in Portuguese (pt-PT).
 
-- **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, expenses, debts with the 90-day deadline, and yearly accounts.
+- **Administration**: buildings, units, owners, budgets, quotas, payments, receipts, bank statements, suppliers and invoices, debts with the legal deadline, and yearly accounts.
+- **Accounting**: journal, account statements, trial balance, closing a year, and the annual report for the assembly.
 - **Owners**: what they owe, how to pay, their receipts and the building's accounts.
 - **Sign-in**: password or passkey.
 
@@ -46,6 +47,8 @@ Rules to keep:
 
 - **Companies never mix.** Each record has a `CompanyId`. The app filters by it, and PostgreSQL checks it again with row-level security. A new table needs its own rules in its migration; a test fails without them. The database address has to be direct, never a transaction pooler.
 - **Money records are only added.** Corrections are opposite records. The app's database role cannot change or delete them.
+- **The books are worked out, not stored.** `Accounting.Journal` builds them from quotas, payments, invoices and manual entries, so they cannot disagree with the rest of the app. The account numbers follow the Portuguese SNC, which has no official plan for condominiums: ask an accountant to confirm them.
+- **The social support index changes every year.** Add the new amount to `DebtRules` when it is published.
 - **Amounts always add up.** `Money.Split` gives the spare cents to the largest remainders.
 - **A debt belongs to a person and a unit.** It stays with whoever owned the unit when the period began.
 

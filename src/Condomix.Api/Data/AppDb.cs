@@ -22,6 +22,11 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<ExpensePayment> ExpensePayments => Set<ExpensePayment>();
+    public DbSet<ManualEntry> ManualEntries => Set<ManualEntry>();
+    public DbSet<ManualLine> ManualLines => Set<ManualLine>();
+    public DbSet<ClosedYear> ClosedYears => Set<ClosedYear>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -64,6 +69,13 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         Link<Allocation, Charge>(builder, a => new { a.CompanyId, a.ChargeId });
         Link<Expense, Building>(builder, x => new { x.CompanyId, x.BuildingId });
         Link<Expense, Expense>(builder, x => new { x.CompanyId, x.ReversesExpenseId });
+        Link<Expense, Supplier>(builder, x => new { x.CompanyId, x.SupplierId });
+        Link<ExpensePayment, Expense>(builder, p => new { p.CompanyId, p.ExpenseId });
+        Link<ExpensePayment, ExpensePayment>(builder, p => new { p.CompanyId, p.ReversesExpensePaymentId });
+        Link<ManualEntry, Building>(builder, m => new { m.CompanyId, m.BuildingId });
+        Link<ManualEntry, ManualEntry>(builder, m => new { m.CompanyId, m.ReversesManualEntryId });
+        Link<ManualLine, ManualEntry>(builder, l => new { l.CompanyId, l.ManualEntryId });
+        Link<ClosedYear, Building>(builder, c => new { c.CompanyId, c.BuildingId });
         Link<BankTransaction, Building>(builder, t => new { t.CompanyId, t.BuildingId });
         Link<BankTransaction, Payment>(builder, t => new { t.CompanyId, t.PaymentId });
 
@@ -82,6 +94,9 @@ public class AppDb(DbContextOptions<AppDb> options, Tenant tenant) : IdentityUse
         builder.Entity<Payment>().HasIndex(p => new { p.CompanyId, p.ReceiptNumber }).IsUnique();
         builder.Entity<Payment>().HasIndex(p => p.ReversesPaymentId).IsUnique();
         builder.Entity<Expense>().HasIndex(x => x.ReversesExpenseId).IsUnique();
+        builder.Entity<ExpensePayment>().HasIndex(p => p.ReversesExpensePaymentId).IsUnique();
+        builder.Entity<ManualEntry>().HasIndex(m => m.ReversesManualEntryId).IsUnique();
+        builder.Entity<ClosedYear>().HasIndex(c => new { c.BuildingId, c.Year }).IsUnique();
         builder.Entity<BankTransaction>().HasIndex(t => new { t.BuildingId, t.Date, t.Description, t.Amount, t.Occurrence }).IsUnique();
         builder.Entity<AuditEntry>().Property(a => a.Changes).HasColumnType("jsonb");
         builder.Entity<AuditEntry>().HasIndex(a => new { a.CompanyId, a.At });

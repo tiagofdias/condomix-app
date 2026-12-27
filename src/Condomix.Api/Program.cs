@@ -27,6 +27,7 @@ services.AddDbContext<AppDb>((provider, options) => options
     .AddInterceptors(provider.GetRequiredService<TenantConnectionInterceptor>()));
 services.AddScoped<Ledger>();
 services.AddScoped<AccountViews>();
+services.AddScoped<Accounting>();
 services.AddScoped<SampleData>();
 services.AddDataProtection().SetApplicationName("Condomix").PersistKeysToDbContext<AppDb>();
 

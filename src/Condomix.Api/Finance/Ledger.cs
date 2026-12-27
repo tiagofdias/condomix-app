@@ -27,6 +27,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
         if (year < clock.Today.Year - 5 || year > clock.Today.Year + 1) throw new DomainException("O ano do orçamento não é válido.");
         if (fromMonth is < 1 or > 12) throw new DomainException("O mês de início não é válido.");
         if (decimal.Round(annualAmount, 2) != annualAmount || decimal.Round(reservePercent, 2) != reservePercent) throw new DomainException("Use no máximo duas casas decimais.");
+        await RequireOpenYear(building.Id, new DateOnly(year, fromMonth, 1));
         await using var transaction = await db.Database.BeginTransactionAsync();
         var units = await LockUnits(building.Id);
         if (await db.Budgets.AnyAsync(b => b.BuildingId == building.Id && b.Year == year && b.FromMonth >= fromMonth))
@@ -53,7 +54,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var units = await LockUnits(building.Id);
         var unitIds = units.Select(u => u.Id).ToList();
-        var budgets = await db.Budgets.Where(b => b.BuildingId == building.Id).ToListAsync();
+        var budgets = await db.Budgets.Where(b => b.BuildingId == building.Id && !db.ClosedYears.Any(c => c.BuildingId == b.BuildingId && c.Year >= b.Year)).ToListAsync();
         var shares = (await db.BudgetShares.Where(s => unitIds.Contains(s.UnitId)).ToListAsync()).ToLookup(s => s.BudgetId);
         var owners = (await db.Ownerships.Where(o => unitIds.Contains(o.UnitId)).ToListAsync()).ToLookup(o => o.UnitId);
         var existing = (await db.Charges.Where(c => c.BudgetId != null && unitIds.Contains(c.UnitId)).Select(c => new { c.UnitId, c.Kind, c.Period }).ToListAsync()).ToHashSet();
@@ -97,6 +98,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
     {
         if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva a quota extra.");
         CheckAmount(amount);
+        await RequireOpenYear(building.Id, dueDate);
         await using var transaction = await db.Database.BeginTransactionAsync();
         var units = await LockUnits(building.Id);
         if (units.Sum(u => u.Permilage) != Quotas.TotalPermilage) throw new DomainException("As permilagens das frações têm de somar 1000.");
@@ -121,6 +123,7 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
         if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.");
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         await LockUnit(unitId);
+        await RequireOpenYear(await db.Units.Where(u => u.Id == unitId).Select(u => u.BuildingId).SingleAsync(), date);
         var owners = await db.Ownerships.Where(o => o.UnitId == unitId).ToListAsync();
         var payer = personId ?? owners.SingleOrDefault(o => o.To is null)?.PersonId ?? throw new DomainException("Esta fração não tem proprietário.");
         if (owners.All(o => o.PersonId != payer)) throw new DomainException("Esta pessoa nunca foi proprietária da fração.");
@@ -174,6 +177,95 @@ public class Ledger(AppDb db, Tenant tenant, LisbonClock clock)
                 open[part.ChargeId] = (person, kind, charge with { Outstanding = charge.Outstanding - part.Amount });
             }
         await db.SaveChangesAsync();
+    }
+
+    public async Task<Expense> AddExpense(Expense expense, MoneyAccount? paidFrom)
+    {
+        CheckAmount(expense.Amount);
+        if (string.IsNullOrWhiteSpace(expense.Description)) throw new DomainException("Descreva a despesa.");
+        if (!ChartOfAccounts.IsExpense(expense.Account)) throw new DomainException("Escolha o tipo de despesa.");
+        if (!await db.Suppliers.AnyAsync(s => s.Id == expense.SupplierId)) throw new DomainException("Escolha o fornecedor.");
+        if (expense.InvoiceNumber is { } number && await db.Expenses.AnyAsync(x => x.SupplierId == expense.SupplierId && x.InvoiceNumber == number && x.ReversesExpenseId == null && !db.Expenses.Any(r => r.ReversesExpenseId == x.Id)))
+            throw new DomainException($"A fatura {number} deste fornecedor já foi registada.");
+        await RequireOpenYear(expense.BuildingId, expense.Date);
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        db.Add(expense);
+        await db.SaveChangesAsync();
+        if (paidFrom is { } account) await PayExpense(expense.Id, expense.Date, expense.Amount, account);
+        await transaction.CommitAsync();
+        return expense;
+    }
+
+    /// <summary>Records money paid to a supplier. Joins the caller's transaction when there is one.</summary>
+    public async Task PayExpense(Guid expenseId, DateOnly date, decimal amount, MoneyAccount account)
+    {
+        CheckAmount(amount);
+        if (date > clock.Today) throw new DomainException("A data do pagamento não pode ser no futuro.");
+        await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
+        var expense = await LockExpense(expenseId);
+        await RequireOpenYear(expense.BuildingId, date);
+        var unpaid = expense.Amount - await db.ExpensePayments.Where(p => p.ExpenseId == expenseId).SumAsync(p => p.Amount);
+        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == expenseId)) throw new DomainException("Esta despesa foi anulada.");
+        if (amount > unpaid) throw new DomainException($"Só faltam pagar {unpaid.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("pt-PT"))} € desta despesa.");
+        db.Add(new ExpensePayment { ExpenseId = expenseId, Date = date, Amount = amount, Account = account });
+        await db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
+    }
+
+    /// <summary>Cancels an expense and every payment made for it.</summary>
+    public async Task ReverseExpense(Guid id)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var expense = await LockExpense(id);
+        if (expense.ReversesExpenseId is not null || await db.Expenses.AnyAsync(x => x.ReversesExpenseId == id)) throw new DomainException("Esta despesa já foi anulada.");
+        foreach (var paid in await db.ExpensePayments.Where(p => p.ExpenseId == id).ToListAsync())
+            db.Add(new ExpensePayment { ExpenseId = id, Date = clock.Today, Amount = -paid.Amount, Account = paid.Account, ReversesExpensePaymentId = paid.Id });
+        db.Add(new Expense
+        {
+            BuildingId = expense.BuildingId, SupplierId = expense.SupplierId, Date = clock.Today, DueDate = clock.Today, InvoiceNumber = expense.InvoiceNumber, Account = expense.Account,
+            Amount = -expense.Amount, Description = $"Anulação: {expense.Description}", PaidFromReserve = expense.PaidFromReserve, ReversesExpenseId = id,
+        });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    public async Task AddManualEntry(Guid buildingId, DateOnly date, string description, IReadOnlyList<JournalLine> lines, Guid? reverses = null)
+    {
+        if (string.IsNullOrWhiteSpace(description)) throw new DomainException("Descreva o lançamento.");
+        if (date > clock.Today) throw new DomainException("A data não pode ser no futuro.");
+        Books.CheckManual(lines);
+        await RequireOpenYear(buildingId, date);
+        var entry = new ManualEntry { BuildingId = buildingId, Date = date, Description = description.Trim(), ReversesManualEntryId = reverses };
+        db.Add(entry);
+        db.AddRange(lines.Select(l => new ManualLine { ManualEntryId = entry.Id, Account = l.Account, Debit = l.Debit, Credit = l.Credit }));
+        await db.SaveChangesAsync();
+    }
+
+    public async Task ReverseManualEntry(ManualEntry entry)
+    {
+        if (entry.ReversesManualEntryId is not null || await db.ManualEntries.AnyAsync(m => m.ReversesManualEntryId == entry.Id)) throw new DomainException("Este lançamento já foi anulado.");
+        var lines = await db.ManualLines.Where(l => l.ManualEntryId == entry.Id).ToListAsync();
+        await AddManualEntry(entry.BuildingId, clock.Today, $"Anulação: {entry.Description}", lines.Select(l => new JournalLine(l.Account, l.Credit, l.Debit)).ToList(), entry.Id);
+    }
+
+    public async Task CloseYear(Guid buildingId, int year)
+    {
+        if (year >= clock.Today.Year) throw new DomainException("Só pode fechar um ano que já terminou.");
+        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year == year)) throw new DomainException("Este ano já está fechado.");
+        db.Add(new ClosedYear { BuildingId = buildingId, Year = year });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task RequireOpenYear(Guid buildingId, DateOnly date)
+    {
+        // Closing a year freezes the ones before it too, because their balances carry over.
+        if (await db.ClosedYears.AnyAsync(c => c.BuildingId == buildingId && c.Year >= date.Year)) throw new DomainException($"As contas de {date.Year} estão fechadas. Use uma data posterior.");
+    }
+
+    private async Task<Expense> LockExpense(Guid id)
+    {
+        await db.Database.ExecuteSqlAsync($"""SELECT pg_advisory_xact_lock(hashtextextended({id.ToString()}, 0))""");
+        return await db.Expenses.SingleAsync(x => x.Id == id);
     }
 
     public static void CheckAmount(decimal amount)

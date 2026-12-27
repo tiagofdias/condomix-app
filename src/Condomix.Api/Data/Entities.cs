@@ -136,13 +136,63 @@ public class Allocation : CompanyRecord, IAppendOnly
 public class Expense : CompanyRecord, IAppendOnly
 {
     public Guid BuildingId { get; set; }
+    public Guid SupplierId { get; set; }
+    /// <summary>The date on the invoice.</summary>
     public DateOnly Date { get; set; }
-    public string Supplier { get; set; } = "";
-    public string Category { get; set; } = "";
+    public DateOnly DueDate { get; set; }
+    public string? InvoiceNumber { get; set; }
+    /// <summary>A cost account from the chart of accounts.</summary>
+    public string Account { get; set; } = "";
     public string Description { get; set; } = "";
     public decimal Amount { get; set; }
     public bool PaidFromReserve { get; set; }
     public Guid? ReversesExpenseId { get; set; }
+}
+
+public class Supplier : CompanyRecord
+{
+    public string Name { get; set; } = "";
+    public string? Nif { get; set; }
+    public string? Iban { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+}
+
+/// <summary>Where a building keeps its money.</summary>
+public enum MoneyAccount { Bank, Reserve, Cash }
+
+/// <summary>Money paid to a supplier for one expense. An invoice can be paid in parts.</summary>
+public class ExpensePayment : CompanyRecord, IAppendOnly
+{
+    public Guid ExpenseId { get; set; }
+    public DateOnly Date { get; set; }
+    public decimal Amount { get; set; }
+    public MoneyAccount Account { get; set; }
+    public Guid? ReversesExpensePaymentId { get; set; }
+}
+
+/// <summary>What the app cannot know by itself: opening balances, transfers, bank fees, interest.</summary>
+public class ManualEntry : CompanyRecord, IAppendOnly
+{
+    public Guid BuildingId { get; set; }
+    public DateOnly Date { get; set; }
+    public string Description { get; set; } = "";
+    public Guid? ReversesManualEntryId { get; set; }
+}
+
+public class ManualLine : CompanyRecord, IAppendOnly
+{
+    public Guid ManualEntryId { get; set; }
+    public string Account { get; set; } = "";
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+}
+
+/// <summary>The assembly approved these accounts, so nothing can be added to the year.</summary>
+public class ClosedYear : CompanyRecord
+{
+    public Guid BuildingId { get; set; }
+    public int Year { get; set; }
 }
 
 public class BankTransaction : CompanyRecord

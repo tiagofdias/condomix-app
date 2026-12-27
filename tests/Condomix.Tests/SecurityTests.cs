@@ -15,7 +15,7 @@ public class SecurityTests(App app)
         Assert.Single((await mine.Staff.Get("/buildings")).EnumerateArray());
         Assert.Equal(2, (await mine.Staff.Get("/people")).GetArrayLength());
         Assert.Empty((await mine.Staff.Get($"/units/{theirs.UnitA}/accounts")).EnumerateArray());
-        foreach (var path in new[] { "", "/budgets", "/map/2026", "/debts", "/accounts/2026", "/expenses", "/bank" })
+        foreach (var path in new[] { "", "/budgets", "/map/2026", "/debts", "/accounts/2026", "/expenses", "/bank", "/balances/2026", "/journal/2026", "/report/2026" })
             Assert.Equal(404, (int)(await mine.Staff.GetAsync($"/api/buildings/{theirs.Building}{path}")).StatusCode);
         await mine.Staff.Refused("/payments", new { unitId = theirs.UnitA, date = "2026-03-01", amount = 10, method = "Cash" }, 404);
         await mine.Staff.Refused($"/payments/{payment}/reverse", new { reason = "x" }, 404);
@@ -35,7 +35,7 @@ public class SecurityTests(App app)
         await Run($"SELECT set_config('app.company_id', '{company}', false)");
         Assert.Equal(1L, await Scalar("""SELECT count(DISTINCT "CompanyId") FROM "Companies" c JOIN "AspNetUsers" u ON u."CompanyId" = c."Id" """));
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => Run($"""INSERT INTO "People" ("Id","CompanyId","Name") VALUES (gen_random_uuid(), gen_random_uuid(), 'x')"""))).SqlState);
-        foreach (var table in new[] { "Charges", "Payments", "Allocations", "Expenses", "Budgets", "BudgetShares", "AuditEntries" })
+        foreach (var table in new[] { "Charges", "Payments", "Allocations", "Expenses", "ExpensePayments", "ManualEntries", "ManualLines", "Budgets", "BudgetShares", "AuditEntries" })
         {
             Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => Run($"""UPDATE "{table}" SET "Id" = "Id" """))).SqlState);
             Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => Run($"""DELETE FROM "{table}" """))).SqlState);

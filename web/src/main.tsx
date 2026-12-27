@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { api, ApiError, type Me } from './api'
 import { AccountPage, TeamPage } from './pages/account'
+import { ReportPage, SuppliersPage } from './pages/accounting'
 import { BuildingPage, BuildingsPage } from './pages/buildings'
 import { MyAccounts, ReceiptPage, UnitPage } from './pages/ledger'
 import { PeoplePage } from './pages/people'
@@ -23,7 +24,7 @@ function Shell({ me }: { me: Me }) {
     <header className="top">
       <NavLink to="/" aria-label="Condomix, início"><Brand /></NavLink>
       <nav aria-label="Principal">
-        {me.role === 'Owner' ? <NavLink to="/minha-conta">As minhas frações</NavLink> : <><NavLink to="/condominios">Condomínios</NavLink><NavLink to="/pessoas">Pessoas</NavLink></>}
+        {me.role === 'Owner' ? <NavLink to="/minha-conta">As minhas frações</NavLink> : <><NavLink to="/condominios">Condomínios</NavLink><NavLink to="/pessoas">Pessoas</NavLink><NavLink to="/fornecedores">Fornecedores</NavLink></>}
         {me.role === 'Admin' && <NavLink to="/equipa">Equipa</NavLink>}
         <NavLink to="/conta">Conta</NavLink>
       </nav>
@@ -44,6 +45,8 @@ function Pages() {
     {me.role === 'Owner' ? <><Route path="/minha-conta" element={<MyAccounts />} /><Route path="/recibo/:unitId/:paymentId" element={<ReceiptPage source="/my/accounts" />} /></> : <>
       <Route path="/condominios" element={<BuildingsPage />} />
       <Route path="/condominios/:id/:tab?" element={<BuildingPage />} />
+      <Route path="/condominios/:id/relatorio/:year" element={<ReportPage />} />
+      <Route path="/fornecedores" element={<SuppliersPage />} />
       <Route path="/fracoes/:id" element={<UnitPage />} />
       <Route path="/recibo/:unitId/:paymentId" element={<ReceiptPage />} />
       <Route path="/pessoas" element={<PeoplePage />} />
